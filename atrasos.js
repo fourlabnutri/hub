@@ -168,6 +168,7 @@
       <div class="acts no-print">
         <button data-b="entregue">Entregue — sem ticket</button><button data-b="nao_postado">Possível não postado</button><button data-b="ticket_preparado">Ticket preparado</button><button data-b="ticket_enviado">Ticket enviado</button><button data-b="encerrar" class="enc">Encerrar com observação</button>
       </div>
+      <div class="enc-box" id="tktBox" hidden><input id="tktNum" placeholder="Nº do ticket na transportadora" maxlength="60" value="${esc(c.ticket_numero || '')}"><button class="btn-glass btn-ok" id="tktOk">Confirmar ticket enviado</button></div>
       <div class="enc-box" id="encBox" hidden><textarea id="encObs" placeholder="Observação do encerramento" maxlength="2000"></textarea><button class="btn-glass btn-ok" id="encOk">Confirmar encerramento</button></div>
       <div class="act-msg" id="actMsg" hidden></div>
       <h3 style="font-size:13px;margin:16px 0 6px">Histórico</h3>
@@ -175,23 +176,24 @@
     const ligar = () => {
       const b = $('#fx'); if (b) b.onclick = fechar;
       const cp = $('#cpy'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText($('#tktTxt').textContent); cp.textContent = 'Copiado ✓'; } catch { cp.textContent = 'Selecione e copie'; } setTimeout(() => cp.textContent = 'Copiar', 2000); };
-      box.querySelectorAll('.acts [data-b]').forEach(x => x.onclick = () => x.dataset.b === 'encerrar' ? ($('#encBox').hidden = false, $('#encObs').focus()) : acao(id, x.dataset.b, ''));
+      box.querySelectorAll('.acts [data-b]').forEach(x => x.onclick = () => x.dataset.b === 'encerrar' ? ($('#encBox').hidden = false, $('#encObs').focus()) : x.dataset.b === 'ticket_enviado' ? ($('#tktBox').hidden = false, $('#tktNum').focus()) : acao(id, x.dataset.b, ''));
+      const tk = $('#tktOk'); if (tk) tk.onclick = () => acao(id, 'ticket_enviado', '', $('#tktNum').value);
       const ok = $('#encOk'); if (ok) ok.onclick = () => acao(id, 'encerrar', $('#encObs').value);
     };
     desenhar(base, null); ligar();
     if (!hub) { desenhar(base, []); ligar(); return; }
     try { const j = await api('caso', { id }); desenhar(prep(j.caso), j.eventos); ligar(); } catch (e) { desenhar(base, []); ligar(); }
   }
-  async function acao(id, botao, obs) {
+  async function acao(id, botao, obs, ticket) {
     const msg = $('#actMsg'); msg.hidden = false; msg.className = 'act-msg'; msg.textContent = 'Gravando…';
-    box().querySelectorAll('.acts button, #encOk').forEach(b => b.disabled = true);
+    box().querySelectorAll('.acts button, #encOk, #tktOk').forEach(b => b.disabled = true);
     try {
       if (!hub) throw new Error('As ações funcionam no Hub ao vivo.');
-      const r = await api('mudar', { id, botao, obs });
-      const c = CASOS.find(x => x.id === id); if (c) { c.status = r.status; if (['entregue', 'encerrado'].includes(r.status)) c.encerrado_em = new Date().toISOString(); }
+      const r = await api('mudar', { id, botao, obs, ticket });
+      const c = CASOS.find(x => x.id === id); if (c) { c.status = r.status; if (r.ticket_numero) c.ticket_numero = r.ticket_numero; if (['entregue', 'encerrado'].includes(r.status)) c.encerrado_em = new Date().toISOString(); }
       render(); await detalhe(id);
       const m = $('#actMsg'); if (m) { m.hidden = false; m.className = 'act-msg ok'; m.textContent = 'Status alterado para ' + rot(r.status) + '.'; }
-    } catch (e) { msg.className = 'act-msg err'; msg.textContent = e.message; box().querySelectorAll('.acts button, #encOk').forEach(b => b.disabled = false); }
+    } catch (e) { msg.className = 'act-msg err'; msg.textContent = e.message; box().querySelectorAll('.acts button, #encOk, #tktOk').forEach(b => b.disabled = false); }
   }
   const box = () => $('#modalBox');
   function fechar() { $('#modalBg').classList.remove('active'); }

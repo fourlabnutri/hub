@@ -32,20 +32,22 @@ export default async function handler(req, res) {
       const PARA = { entregue: 'entregue', nao_postado: 'pendente_decisao', ticket_preparado: 'ticket_rascunho', ticket_enviado: 'ticket_aberto', encerrar: 'encerrado' };
       const novo = PARA[b.botao], id = Number(b.id), obs = String(b.obs || '').trim().slice(0, 2000);
       if (!novo || !id) return erro(res, 400, 'ação inválida');
+      const ticket = String(b.ticket || '').trim().slice(0, 60);
+      if (b.botao === 'ticket_enviado' && !ticket) return erro(res, 400, 'Informe o número do ticket.');
       if (b.botao === 'encerrar' && !obs) return erro(res, 400, 'Escreva a observação para encerrar.');
       const atual = await db.from('atraso_casos').select('id, volume_id, status').eq('id', id).maybeSingle();
       if (atual.error || !atual.data) return erro(res, 404, atual.error ? falta(atual.error) : 'caso não encontrado');
       const agora = new Date().toISOString(), mud = { status: novo, atualizado_em: agora };
       if (novo === 'encerrado' || novo === 'entregue') mud.encerrado_em = agora;
       if (novo === 'encerrado') mud.desfecho = obs;
-      if (novo === 'ticket_aberto') mud.ticket_aberto_em = agora;
+      if (novo === 'ticket_aberto') { mud.ticket_aberto_em = agora; mud.ticket_numero = ticket; }
       const u = await db.from('atraso_casos').update(mud).eq('id', id);
       if (u.error) return erro(res, 500, falta(u.error));
       const ev = await db.from('atraso_eventos').insert({ caso_id: id, volume_id: atual.data.volume_id, tipo: 'status_manual', origem: 'hub',
-        detalhe: `${atual.data.status || '—'} → ${novo} · ${eu.nome}${obs ? ' · ' + obs : ''}`,
-        payload: { de: atual.data.status, para: novo, botao: b.botao, por: eu.nome, email: eu.email, obs: obs || null }, criado_em: agora });
+        detalhe: `${atual.data.status || '—'} → ${novo} · ${eu.nome}${ticket ? ' · ticket ' + ticket : ''}${obs ? ' · ' + obs : ''}`,
+        payload: { de: atual.data.status, para: novo, botao: b.botao, por: eu.nome, email: eu.email, obs: obs || null, ticket: ticket || null }, criado_em: agora });
       if (ev.error) return erro(res, 500, `Status alterado, mas o evento não foi gravado: ${ev.error.message}`);
-      return res.status(200).json({ ok: true, status: novo });
+      return res.status(200).json({ ok: true, status: novo, ticket_numero: ticket || null });
     }
     if (b.acao === 'caso') {
       const id = Number(b.id);
