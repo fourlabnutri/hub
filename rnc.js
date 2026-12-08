@@ -18,6 +18,7 @@
   const dBR = iso => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—';
   const hoje = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const nRNC = n => 'RNC-' + String(n).padStart(4, '0');
+  const solPill = r => r.solucao ? `<span class="r-pill" style="background:var(--green-soft,#e4f6ea);color:var(--green,#1f8a4c)">${esc(r.solucao.solucao)}</span>` : '<span class="r-pill" style="background:#fff4c9;color:#8a6a00">Pendente</span>';
 
   const B = window.RNC_ADAPTER(C.tipo);
   if (B.aviso) { const a = document.createElement('div'); a.className = 'aviso'; a.style.cssText = 'background:#fff4c9;border:1px solid #f5e39a;color:#6b5200;border-radius:14px;padding:10px 14px;font-size:12.5px;margin-bottom:14px;max-width:880px'; a.textContent = B.aviso; $('.r-tabs').before(a); }
@@ -109,21 +110,21 @@
   // ---- registros ----
   let registros = [];
   async function carregarLista() {
-    $('#lista').innerHTML = `<tr><td colspan="${C.colunas.length + 3}" style="padding:18px">Carregando…</td></tr>`;
+    $('#lista').innerHTML = `<tr><td colspan="${C.colunas.length + 4}" style="padding:18px">Carregando…</td></tr>`;
     try { registros = await B.listar(); desenharLista(); }
-    catch (e) { $('#lista').innerHTML = `<tr><td colspan="${C.colunas.length + 3}" style="padding:18px">${esc(e.message)}</td></tr>`; }
+    catch (e) { $('#lista').innerHTML = `<tr><td colspan="${C.colunas.length + 4}" style="padding:18px">${esc(e.message)}</td></tr>`; }
   }
   function desenharLista() {
     const q = $('#busca').value.trim().toLowerCase();
     const L = registros.filter(r => !q || [nRNC(r.numero), ...C.busca.map(k => r[k])].join(' ').toLowerCase().includes(q));
-    $('#lista').innerHTML = L.length ? L.map(r => `<tr class="lk" data-id="${r.id}"><td data-l="Nº"><b>${nRNC(r.numero)}</b></td>${C.colunas.map(([l, fn]) => `<td data-l="${l}">${fn(r)}</td>`).join('')}<td data-l="Avaria"><span class="r-pill">${esc(r.codigo_avaria)} · ${esc(r.avaria_descricao)}</span></td><td data-l="Fotos">${r.fotos}</td></tr>`).join('')
-      : `<tr><td colspan="${C.colunas.length + 3}" style="padding:18px">Nenhuma RNC encontrada.</td></tr>`;
+    $('#lista').innerHTML = L.length ? L.map(r => `<tr class="lk" data-id="${r.id}"><td data-l="Nº"><b>${nRNC(r.numero)}</b></td>${C.colunas.map(([l, fn]) => `<td data-l="${l}">${fn(r)}</td>`).join('')}<td data-l="Avaria"><span class="r-pill">${esc(r.codigo_avaria)} · ${esc(r.avaria_descricao)}</span></td><td data-l="Solução">${solPill(r)}</td><td data-l="Fotos">${r.fotos}</td></tr>`).join('')
+      : `<tr><td colspan="${C.colunas.length + 4}" style="padding:18px">Nenhuma RNC encontrada.</td></tr>`;
     $('#lista').querySelectorAll('tr.lk').forEach(tr => tr.onclick = () => abrirDetalhe(tr.dataset.id));
   }
   $('#busca').oninput = desenharLista;
   $('#btCsv').onclick = () => {
-    const cab = ['RNC', ...C.csv.map(c => c[0]), 'Código da avaria', 'Avaria', 'Fotos', 'Registrado por', 'Registrado em'];
-    const linhas = registros.map(r => [nRNC(r.numero), ...C.csv.map(c => c[1](r)), r.codigo_avaria, r.avaria_descricao, r.fotos, r.registrado_por, new Date(r.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })]);
+    const cab = ['RNC', ...C.csv.map(c => c[0]), 'Código da avaria', 'Avaria', 'Solução', 'Obs. da solução', 'Fotos', 'Registrado por', 'Registrado em'];
+    const linhas = registros.map(r => [nRNC(r.numero), ...C.csv.map(c => c[1](r)), r.codigo_avaria, r.avaria_descricao, r.solucao ? r.solucao.solucao : 'Pendente', r.solucao ? r.solucao.observacao : '', r.fotos, r.registrado_por, new Date(r.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })]);
     const csv = '﻿' + [cab, ...linhas].map(l => l.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(';')).join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = C.arquivo + '_' + hoje() + '.csv'; a.click();
   };
@@ -134,9 +135,20 @@
       $('#detalhe').innerHTML = `<div class="r-btns no-print" style="margin-bottom:16px"><button class="r-btn sec" id="volta">← Voltar</button><button class="r-btn sec" onclick="window.print()">Imprimir / PDF</button></div>
         <h2 style="margin-bottom:12px">${nRNC(r.numero)}</h2>
         <dl>${C.detalhe.map(([l, fn]) => `<dt>${l}</dt><dd>${fn(r)}</dd>`).join('')}<dt>Código da avaria</dt><dd>${esc(r.codigo_avaria)} - ${esc(r.avaria_descricao)}</dd><dt>Descrição</dt><dd>${esc(r.descricao)}</dd>${r.observacao ? `<dt>Observação</dt><dd>${esc(r.observacao)}</dd>` : ''}
-        <dt>Registrado por</dt><dd>${esc(r.registrado_por)} em ${new Date(r.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</dd></dl>
+        <dt>Registrado por</dt><dd>${esc(r.registrado_por)} em ${new Date(r.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</dd>
+        <dt>Solução</dt><dd>${r.solucao ? `<b>${esc(r.solucao.solucao)}</b>${r.solucao.observacao ? ' · ' + esc(r.solucao.observacao) : ''}<br><span style="opacity:.6">${esc(r.solucao.registrado_por_nome)} em ${new Date(r.solucao.registrado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</span>` : '<span class="r-pill" style="background:#fff4c9;color:#8a6a00">Pendente</span>'}</dd></dl>
+        ${r.opcoesSolucao ? `<div class="no-print" style="margin-top:14px;padding:14px;border:1px solid rgba(0,0,0,.1);border-radius:14px;background:rgba(255,255,255,.7)">
+          <b style="display:block;margin-bottom:8px">${r.solucao ? 'Alterar solução' : 'Registrar solução'}</b>
+          <select id="solSel" style="width:100%;padding:11px;border-radius:12px;border:1px solid rgba(0,0,0,.18);font:inherit;margin-bottom:8px"><option value="">Escolha a ação tomada…</option>${r.opcoesSolucao.map(o => `<option ${r.solucao && r.solucao.solucao === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
+          <textarea id="solObs" placeholder="Detalhes (nº do novo pedido, valor ressarcido, crédito…)" maxlength="2000" style="width:100%;min-height:64px;padding:11px;border-radius:12px;border:1px solid rgba(0,0,0,.18);font:inherit;margin-bottom:8px">${esc(r.solucao ? r.solucao.observacao || '' : '')}</textarea>
+          <button class="r-btn main" id="solOk">Salvar solução</button> <span id="solMsg" style="margin-left:8px;font-weight:700;font-size:13px"></span></div>` : ''}
         <h3 style="margin:18px 0 6px">Fotos (${r.fotos.length})</h3>${r.fotos.length ? '<div class="r-galeria">' + r.fotos.map(f => `<a href="${esc(f)}" target="_blank" rel="noopener"><img src="${esc(f)}" alt="Foto da avaria" loading="lazy"></a>`).join('') + '</div>' : '<div style="opacity:.6">Sem fotos.</div>'}`;
       $('#volta').onclick = () => mostrar('lista');
+      const ok = $('#solOk'); if (ok) ok.onclick = async () => {
+        const m = $('#solMsg'); ok.disabled = true; m.style.color = ''; m.textContent = 'Salvando…';
+        try { await B.salvarSolucao(id, { solucao: $('#solSel').value, observacao: $('#solObs').value }); await carregarLista(); await abrirDetalhe(id); }
+        catch (e) { ok.disabled = false; m.style.color = 'var(--red,#c0392b)'; m.textContent = e.message; }
+      };
     } catch (e) { $('#detalhe').innerHTML = `<div class="r-btns no-print"><button class="r-btn sec" id="volta">← Voltar</button></div><p style="margin-top:12px">${esc(e.message)}</p>`; $('#volta').onclick = () => mostrar('lista'); }
   }
 

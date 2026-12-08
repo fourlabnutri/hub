@@ -10,6 +10,11 @@ const erro = (res, c, m) => res.status(c).json({ erro: m });
 const txt = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 const EXT = new Set(['jpg', 'jpeg', 'png', 'webp']);   // o bucket do SQL 006 aceita só estes
 // recebimento (mercadoria que chega para nós) e pedidos (pedido nosso que chega avariado ao cliente)
+// soluções aceitas por tipo (a tela mostra as mesmas)
+const SOLUCOES = {
+  pedidos: ['Novo pedido enviado', 'Cliente ressarcido (estorno ou Pix)', 'Crédito para o próximo pedido', 'Troca do produto', 'Cobrança à transportadora', 'Cliente dispensou', 'Outro'],
+  recebimento: ['Devolvido ao fornecedor', 'Reposição pelo fornecedor', 'Desconto ou abatimento na NF', 'Crédito com o fornecedor', 'Cobrança à transportadora', 'Aceito com ressalva', 'Descarte', 'Outro'],
+};
 const TIPOS = {
   recebimento: { pagina: 'rnc', maxFotos: 8,
     campos: { nf: ['o número da NF', 40], transportadora: ['a transportadora', 120], fornecedor: ['o nome do fornecedor', 160], item_nome: ['o nome do item', 200], item_codigo: ['o código do item', 60], descricao: ['a descrição da avaria', 4000] } },
@@ -73,12 +78,31 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, id: r.data.id, numero: r.data.numero });
     }
 
+    // solução de cada RNC (SQL 010); se a tabela ainda não existir, segue sem
+    const solucoes = async ids => {
+      if (!ids.length) return {};
+      const s = await db.from('rnc_solucao').select('*').in('rnc_id', ids.map(String));
+      return s.error ? {} : Object.fromEntries(s.data.map(x => [x.rnc_id, x]));
+    };
+
     if (b.acao === 'listar') {
       let q = db.from('rnc_lista').select('*');
       if (tipo) q = q.eq('tipo', tipo);
       const r = await q.order('created_at', { ascending: false }).limit(1000);
       if (r.error) return erro(res, 500, falta(r.error));
-      return res.status(200).json({ registros: r.data.map(x => ({ ...x, fotos: Number(x.fotos) || 0 })) });
+      const sol = await solucoes(r.data.map(x => x.id));
+      return res.status(200).json({ registros: r.data.map(x => ({ ...x, fotos: Number(x.fotos) || 0, solucao: sol[String(x.id)] || null })) });
+    }
+
+    if (b.acao === 'solucao') {
+      const solucao = txt(b.solucao, 80), observacao = txt(b.observacao, 2000) || null;
+      if (!SOLUCOES[tipo].includes(solucao)) return erro(res, 400, 'Escolha a solução.');
+      if (solucao === 'Outro' && !observacao) return erro(res, 400, 'Descreva a solução em "Outro".');
+      const r = await db.from('rnc').select('id').eq('id', b.id).eq('tipo', tipo).maybeSingle();
+      if (r.error || !r.data) return erro(res, 404, 'RNC não encontrada');
+      const w = await db.from('rnc_solucao').upsert({ rnc_id: String(b.id), solucao, observacao, registrado_por: eu.id, registrado_por_nome: eu.nome, registrado_em: new Date().toISOString() }, { onConflict: 'rnc_id' });
+      if (w.error) return erro(res, 500, /rnc_solucao/.test(w.error.message) ? 'Rode o SQL 010 no Supabase do Hub.' : w.error.message);
+      return res.status(200).json({ ok: true });
     }
 
     if (b.acao === 'detalhe') {
@@ -89,7 +113,8 @@ export default async function handler(req, res) {
       const f = await db.from('rnc_fotos').select('path').eq('rnc_id', b.id).order('ordem');
       const urls = [];
       for (const { path } of f.data || []) { const s = await sb.storage.from('rnc-fotos').createSignedUrl(path, 3600); if (s.data) urls.push(s.data.signedUrl); }
-      return res.status(200).json({ registro: { ...r.data, fotos: urls } });
+      const sol = await solucoes([r.data.id]);
+      return res.status(200).json({ registro: { ...r.data, fotos: urls, solucao: sol[String(r.data.id)] || null, opcoesSolucao: tipo ? SOLUCOES[tipo] : null } });
     }
 
     if (b.acao === 'codigos' || b.acao === 'salvarCodigo') {

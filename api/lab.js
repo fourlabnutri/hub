@@ -15,12 +15,42 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return erro(res, 405, 'use POST');
   try {
     const eu = await quem(req);
-    const SOL = ['sol-manutencao', 'sol-materiais', 'sol-registros'];
+    const SOL = ['sol-manutencao', 'sol-materiais', 'sol-registros', 'bioflora'];
     if (!eu || !SOL.some(p => eu.paginas.includes(p))) return erro(res, eu ? 403 : 401, eu ? 'sem acesso' : 'não autenticado');
+    const b0 = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    const bio = String(b0.acao || '').startsWith('bio');
+    if (bio && !eu.paginas.includes('bioflora')) return erro(res, 403, 'sem acesso à Bioflora');
+    if (!bio && !SOL.slice(0, 3).some(p => eu.paginas.includes(p))) return erro(res, 403, 'sem acesso');
     if (!process.env.SUPABASE_SERVICE_KEY) return erro(res, 500, 'Falta SUPABASE_SERVICE_KEY no Vercel.');
     const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     const falta = e => /lab_|does not exist|relation/i.test(e.message) ? 'O banco do laboratório não está pronto: rode o SQL 007 no Supabase do Hub.' : e.message;
+
+    // ---- Bioflora (SQL 011): transferência de MP e produção para cobrança ----
+    if (b.acao === 'bioListar') {
+      const de = /^\d{4}-\d{2}$/.test(b.mes || '') ? b.mes : new Date().toISOString().slice(0, 7);
+      const ini = de + '-01', fim = new Date(Date.UTC(+de.slice(0, 4), +de.slice(5, 7), 1)).toISOString().slice(0, 10);
+      const [t, p] = await Promise.all([
+        sb.from('bio_transferencias').select('*').gte('data', ini).lt('data', fim).order('data', { ascending: false }),
+        sb.from('bio_producao').select('*').gte('data', ini).lt('data', fim).order('data', { ascending: false }),
+      ]);
+      const e = t.error || p.error;
+      if (e) return erro(res, 500, /bio_/.test(e.message) ? 'Rode o SQL 011 no Supabase do Hub.' : e.message);
+      return res.status(200).json({ transferencias: t.data, producao: p.data });
+    }
+    if (b.acao === 'bioSalvar') {
+      const tab = b.tipo === 'producao' ? 'bio_producao' : 'bio_transferencias';
+      const dt = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null, num = v => { const n = Number(String(v ?? '').replace(',', '.')); return isFinite(n) && String(v ?? '').trim() !== '' ? n : null; };
+      const f = { data: dt(b.data), lote: txt(b.lote, 60) || null, produto: txt(b.produto, 160), quantidade: num(b.quantidade), unidade: txt(b.unidade, 10) || null,
+        valor_unitario: num(b.valor_unitario), observacao: txt(b.observacao, 1000) || null, registrado_por: eu.id, registrado_por_nome: eu.nome };
+      if (tab === 'bio_transferencias') Object.assign(f, { data_fabricacao: dt(b.data_fabricacao), data_validade: dt(b.data_validade), nota_fiscal: txt(b.nota_fiscal, 40) || null, fornecedor: txt(b.fornecedor, 160) || null });
+      if (!f.data) return erro(res, 400, 'Informe a data.');
+      if (!f.produto) return erro(res, 400, 'Informe o produto.');
+      if (!f.quantidade || f.quantidade <= 0) return erro(res, 400, 'Informe a quantidade.');
+      const r = await sb.from(tab).insert(f).select('id').single();
+      if (r.error) return erro(res, 500, /bio_/.test(r.error.message) ? 'Rode o SQL 011 no Supabase do Hub.' : r.error.message);
+      return res.status(200).json({ ok: true, id: r.data.id });
+    }
 
     if (b.acao === 'catalogo') {
       const r = await sb.from('lab_materiais_catalogo').select('categoria, item, unidade').eq('ativo', true).order('categoria').order('item');

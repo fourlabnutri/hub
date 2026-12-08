@@ -41,7 +41,8 @@
         return { numero };
       },
       async listar() { return ler(K + 'registros', []).map(r => ({ ...r, fotos: r.fotos.length })); },
-      async detalhe(id) { const r = ler(K + 'registros', []).find(x => x.id === id); if (!r) throw new Error('RNC não encontrada'); return r; },
+      async detalhe(id) { const r = ler(K + 'registros', []).find(x => x.id === id); if (!r) throw new Error('RNC não encontrada'); return { ...r, opcoesSolucao: tipo === 'pedidos' ? ['Novo pedido enviado', 'Cliente ressarcido (estorno ou Pix)', 'Crédito para o próximo pedido', 'Troca do produto', 'Cobrança à transportadora', 'Cliente dispensou', 'Outro'] : ['Devolvido ao fornecedor', 'Reposição pelo fornecedor', 'Desconto ou abatimento na NF', 'Crédito com o fornecedor', 'Cobrança à transportadora', 'Aceito com ressalva', 'Descarte', 'Outro'] }; },
+      async salvarSolucao(id, d) { const l = ler(K + 'registros', []), r = l.find(x => x.id === id); if (r) { r.solucao = { ...d, registrado_por_nome: 'Demonstração', registrado_em: new Date().toISOString() }; gravar(K + 'registros', l); } return { ok: true }; },
       async codigos() { return demo.cods(); },
       async salvarCodigo(c) {
         const l = demo.cods(), i = l.findIndex(x => x.codigo === c.codigo);
@@ -84,6 +85,7 @@
       async detalhe(id) { return (await api('detalhe', { id })).registro; },
       async codigos() { return (await api('codigos', {})).codigos; },
       async salvarCodigo(c) { return (await api('salvarCodigo', c)).codigos; },
+      async salvarSolucao(id, d) { return api('solucao', { id, ...d }); },
     };
   };
 
