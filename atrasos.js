@@ -116,7 +116,9 @@
     if (/loggi/.test(t)) return `https://www.loggi.com/rastreador/${e}`;
     return `https://www.google.com/search?q=${encodeURIComponent('rastreio ' + (transp || '') + ' ' + cod)}`;
   }
-  const rastreioHtml = c => codigos(c).map(x => `<a class="trk" href="${linkRastreio(c.transportadora, x)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(x)} ↗</a>`).join('') || '—';
+  const rastreioHtml = c => codigos(c).map(x => `<span class="trk-w"><a class="trk" href="${linkRastreio(c.transportadora, x)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(x)} ↗</a><button class="cp-trk" type="button" data-cp="${esc(x)}" title="Copiar código">Copiar</button></span>`).join('') || '—';
+  document.addEventListener('click', ev => { const b = ev.target.closest('.cp-trk'); if (!b) return; ev.stopPropagation(); ev.preventDefault();
+    navigator.clipboard.writeText(b.dataset.cp).then(() => { b.textContent = 'Copiado'; setTimeout(() => b.textContent = 'Copiar', 1200); }); }, true);
 
   function analitico(L) {
     const f = FILAS.find(x => x[0] === S.aba) || FILAS[0];

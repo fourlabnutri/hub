@@ -15,16 +15,60 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return erro(res, 405, 'use POST');
   try {
     const eu = await quem(req);
-    const SOL = ['sol-manutencao', 'sol-materiais', 'sol-registros', 'bioflora'];
+    const SOL = ['sol-manutencao', 'sol-materiais', 'sol-registros', 'bioflora', 'reg-balanca', 'reg-camara'];
     if (!eu || !SOL.some(p => eu.paginas.includes(p))) return erro(res, eu ? 403 : 401, eu ? 'sem acesso' : 'não autenticado');
     const b0 = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     const bio = String(b0.acao || '').startsWith('bio');
+    const reg = String(b0.acao || '').startsWith('reg');
     if (bio && !eu.paginas.includes('bioflora')) return erro(res, 403, 'sem acesso à Bioflora');
-    if (!bio && !SOL.slice(0, 3).some(p => eu.paginas.includes(p))) return erro(res, 403, 'sem acesso');
+    if (reg && !eu.paginas.some(p => p === 'reg-balanca' || p === 'reg-camara')) return erro(res, 403, 'sem acesso aos Regulatórios');
+    if (!bio && !reg && !SOL.slice(0, 3).some(p => eu.paginas.includes(p))) return erro(res, 403, 'sem acesso');
     if (!process.env.SUPABASE_SERVICE_KEY) return erro(res, 500, 'Falta SUPABASE_SERVICE_KEY no Vercel.');
     const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     const falta = e => /lab_|does not exist|relation/i.test(e.message) ? 'O banco do laboratório não está pronto: rode o SQL 007 no Supabase do Hub.' : e.message;
+
+    // ---- Regulatórios (SQL 012): calibração de balanças e câmara de estabilidade ----
+    if (reg) {
+      const tipo = b.tipo === 'camara' ? 'camara' : 'balanca';
+      if (!eu.paginas.includes('reg-' + tipo)) return erro(res, 403, 'sem acesso');
+      const fal = e => erro(res, 500, /reg_/.test(e.message) ? 'Rode o SQL 012 no Supabase do Hub.' : e.message);
+      const num = v => { const n = Number(String(v ?? '').replace(',', '.')); return isFinite(n) && String(v ?? '').trim() !== '' ? n : null; };
+      if (b.acao === 'regEquip') {
+        const nome = txt(b.nome, 120);
+        if (nome) { const w = await sb.from('reg_equipamentos').upsert({ tipo, nome, temp_alvo: num(b.temp_alvo), umid_alvo: num(b.umid_alvo), ativo: true }, { onConflict: 'tipo,nome' }); if (w.error) return fal(w.error); }
+        const r = await sb.from('reg_equipamentos').select('nome, temp_alvo, umid_alvo').eq('tipo', tipo).eq('ativo', true).order('nome');
+        if (r.error) return fal(r.error);
+        return res.status(200).json({ equipamentos: r.data });
+      }
+      const tab = 'reg_' + tipo;
+      if (b.acao === 'regListar') {
+        const de = /^\d{4}-\d{2}$/.test(b.mes || '') ? b.mes : new Date().toISOString().slice(0, 7);
+        const ini = de + '-01', fim = new Date(Date.UTC(+de.slice(0, 4), +de.slice(5, 7), 1)).toISOString().slice(0, 10);
+        const r = await sb.from(tab).select('*').gte('data', ini).lt('data', fim).order('data', { ascending: false }).order('hora', { ascending: false });
+        if (r.error) return fal(r.error);
+        return res.status(200).json({ registros: r.data });
+      }
+      if (b.acao === 'regSalvar') {
+        const f = { equipamento: txt(b.equipamento, 120), data: /^\d{4}-\d{2}-\d{2}$/.test(b.data || '') ? b.data : null, hora: /^\d{2}:\d{2}$/.test(b.hora || '') ? b.hora : null, registrado_por: eu.id, registrado_por_nome: eu.nome };
+        if (!f.equipamento) return erro(res, 400, 'Escolha o equipamento.');
+        if (!f.data) return erro(res, 400, 'Informe a data.');
+        if (tipo === 'balanca') {
+          Object.assign(f, { peso_padrao: num(b.peso_padrao), peso_medido: num(b.peso_medido), observacao: txt(b.observacao, 1000) || null });
+          if (f.peso_padrao == null || f.peso_medido == null) return erro(res, 400, 'Informe o peso padrão e o medido.');
+          if (b.conforme !== true && b.conforme !== false) return erro(res, 400, 'Marque Conforme ou Não conforme.');
+          f.desvio = Math.round((f.peso_medido - f.peso_padrao) * 1000) / 1000; f.conforme = b.conforme;
+        } else {
+          for (const k of ['temp', 'umid', 'term_temp_min', 'term_temp_max', 'term_temp_dia', 'term_umid_min', 'term_umid_max', 'term_umid_dia']) f[k] = num(b[k]);
+          f.justificativa = txt(b.justificativa, 1000) || null;
+          if (f.temp == null || f.umid == null) return erro(res, 400, 'Informe a temperatura e a umidade da câmara.');
+        }
+        const r = await sb.from(tab).insert(f).select('id').single();
+        if (r.error) return fal(r.error);
+        return res.status(200).json({ ok: true, id: r.data.id });
+      }
+      return erro(res, 400, 'ação desconhecida');
+    }
 
     // ---- Bioflora (SQL 011): transferência de MP e produção para cobrança ----
     if (b.acao === 'bioListar') {
