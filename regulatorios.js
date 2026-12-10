@@ -89,8 +89,22 @@
   const lista = () => R.filter(r => !$('#hEq').value || r.equipamento === $('#hEq').value);
   const hh = h => h ? String(h).slice(0, 5) : '—';
   function foraV(r, k, alvo, tol) { const v = r[k]; return v != null && alvo != null && Math.abs(v - alvo) > tol ? `<span class="fora">${N(v)}</span>` : N(v); }
+  function painel(L) {
+    const P = $('#hPainel'); P.hidden = TIPO !== 'balanca' || !L.length; if (P.hidden) return;
+    const nc = L.filter(r => !r.conforme).length, pct = Math.round((L.length - nc) / L.length * 100);
+    const maxAbs = Math.max(...L.map(r => Math.abs(Number(r.desvio) || 0)));
+    const O = [...L].sort((a, b) => (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || '')));
+    const W = 760, H = 180, pl = 36, pb = 24, pt = 10, esc0 = Math.max(maxAbs, 1), bw = Math.min(22, (W - pl) / O.length - 4);
+    const y = v => pt + (H - pt - pb) / 2 - v / esc0 * (H - pt - pb) / 2, y0 = y(0);
+    const barras = O.map((r, i) => { const x = pl + i * ((W - pl) / O.length) + 2, v = Number(r.desvio) || 0, yy = y(v);
+      return `<rect x="${x}" y="${Math.min(yy, y0) - (v === 0 ? 1.5 : 0)}" width="${bw}" height="${Math.max(Math.abs(yy - y0), 3)}" rx="2" fill="${r.conforme ? '#2e9e5b' : '#e96709'}"><title>${dBR(r.data)} ${hh(r.hora)} · desvio ${N(v)} g</title></rect>` +
+        (O.length <= 31 ? `<text x="${x + bw / 2}" y="${H - 6}" font-size="9" text-anchor="middle" fill="#8a7f80">${String(r.data).slice(8, 10)}</text>` : ''); }).join('');
+    P.innerHTML = `<div class="kp"><div><span>Verificações</span><b>${L.length}</b></div><div class="hot"><span>Conformidade</span><b>${pct}%</b></div><div><span>Não conformes</span><b>${nc}</b></div><div><span>Maior desvio</span><b>${N(maxAbs)} g</b></div></div>
+      <div class="gr"><h3>Desvio por verificação (g)</h3><svg viewBox="0 0 ${W} ${H}"><line x1="${pl}" x2="${W}" y1="${y0}" y2="${y0}" stroke="#d9d2cf"/>
+      <text x="${pl - 6}" y="${y(esc0) + 4}" font-size="10" text-anchor="end" fill="#8a7f80">+${N(esc0)}</text><text x="${pl - 6}" y="${y0 + 4}" font-size="10" text-anchor="end" fill="#8a7f80">0</text><text x="${pl - 6}" y="${y(-esc0) + 4}" font-size="10" text-anchor="end" fill="#8a7f80">−${N(esc0)}</text>${barras}</svg></div>`;
+  }
   function desenhar() {
-    const L = lista();
+    const L = lista(); painel(L);
     if (TIPO === 'balanca') {
       const nc = L.filter(r => !r.conforme).length;
       $('#hTot').innerHTML = `<b>${L.length}</b> verificações · <b${nc ? ' class="fora"' : ''}>${nc}</b> não conformes`;
@@ -107,6 +121,29 @@
         : '<div class="empty">Nada registrado neste mês.</div>';
     }
   }
+  $('#hPdf').onclick = () => {
+    const L = [...lista()].sort((a, b) => (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || ''))), mes = $('#hMes').value.split('-').reverse().join('/');
+    const eqs = [...new Set(L.map(r => r.equipamento))].join(', ') || $('#hEq').value || '—';
+    const cab = TIPO === 'balanca'
+      ? { pop: 'POP-INT-SGQ-05', t1: 'PROCEDIMENTO OPERACIONAL PADRÃO<br>CALIBRAÇÃO DAS BALANÇAS', t2: 'REGISTRO DE VERIFICAÇÃO E CALIBRAÇÃO DIÁRIA DE BALANÇAS',
+          th: '<tr><th>Data</th><th>Hora</th><th>Peso padrão (g)</th><th>Peso medido (g)</th><th>Desvio</th><th>C</th><th>NC</th><th>Responsável</th></tr>',
+          tr: r => `<tr><td>${dBR(r.data)}</td><td>${hh(r.hora)}</td><td>${N(r.peso_padrao)}</td><td>${N(r.peso_medido)}</td><td>${N(r.desvio)}</td><td>${r.conforme ? 'X' : ''}</td><td>${r.conforme ? '' : 'X'}</td><td>${esc(r.registrado_por_nome || '')}</td></tr>` }
+      : { pop: 'POP-CQ 001-005', t1: 'ESTUDO DE ESTABILIDADE<br>CONTROLE DE TEMPERATURA', t2: 'REGISTRO DA CÂMARA DE ESTABILIDADE',
+          th: '<tr><th rowspan="2">Data</th><th rowspan="2">Hora</th><th rowspan="2">Equipamento</th><th colspan="2">Câmara</th><th colspan="6">Termômetro</th><th rowspan="2">Justificativa</th></tr><tr><th>Temp</th><th>Umid</th><th>T mín</th><th>U mín</th><th>T máx</th><th>U máx</th><th>T dia</th><th>U dia</th></tr>',
+          tr: r => `<tr><td>${dBR(r.data)}</td><td>${hh(r.hora)}</td><td>${esc(r.equipamento)}</td><td>${N(r.temp)}</td><td>${N(r.umid)}</td><td>${N(r.term_temp_min)}</td><td>${N(r.term_umid_min)}</td><td>${N(r.term_temp_max)}</td><td>${N(r.term_umid_max)}</td><td>${N(r.term_temp_dia)}</td><td>${N(r.term_umid_dia)}</td><td>${esc(r.justificativa || '')}</td></tr>` };
+    const w = window.open('', '_blank'); if (!w) return alert('Libere pop-ups para baixar o PDF.');
+    w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${cab.pop} ${mes}</title><style>
+      @page{ size:A4 ${TIPO === 'balanca' ? 'portrait' : 'landscape'}; margin:14mm; } body{ font:11px Arial,Helvetica,sans-serif; color:#111; }
+      .hd{ display:grid; grid-template-columns:150px 1fr 150px; border:1px solid #333; } .hd>div{ padding:10px; display:flex; align-items:center; justify-content:center; text-align:center; font-weight:700; } .hd>div+div{ border-left:1px solid #333; }
+      .hd b{ font-size:20px; } h2{ text-align:center; font-size:12px; margin:14px 0 8px; } .meta{ margin-bottom:8px; } table{ width:100%; border-collapse:collapse; } th,td{ border:1px solid #333; padding:4px 5px; text-align:center; } th{ background:#eee; }
+      .rod{ margin-top:10px; color:#555; font-size:10px; }</style></head><body>
+      <div class="hd"><div><b>FourLab</b></div><div>${cab.t1}</div><div>${cab.pop}</div></div><h2>${cab.t2}</h2>
+      <div class="meta"><b>Equipamento:</b> ${esc(eqs)} &nbsp; <b>Mês:</b> ${mes}</div>
+      <table><thead>${cab.th}</thead><tbody>${L.map(cab.tr).join('') || '<tr><td colspan="12">Sem registros.</td></tr>'}</tbody></table>
+      <div class="rod">Gerado pelo Hub FourLab em ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</div>
+      <script>onload=()=>setTimeout(()=>print(),200)<\/script></body></html>`);
+    w.document.close();
+  };
   $('#hMes').onchange = carregar; $('#hEq').onchange = desenhar;
   $('#hCsv').onclick = () => {
     const n = v => v == null ? '' : String(v).replace('.', ',');
