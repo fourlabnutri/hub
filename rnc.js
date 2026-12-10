@@ -18,6 +18,8 @@
   const dBR = iso => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—';
   const hoje = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const nRNC = n => 'RNC-' + String(n).padStart(4, '0');
+  const nEst = n => 'EM-' + String(n).padStart(4, '0');
+  const gravPill = g => g ? `<span class="r-pill" style="${g === 'Crítica' ? 'background:#fdecea;color:#c0392b' : g === 'Maior' ? 'background:#fff1e6;color:#b5680a' : ''}">${esc(g)}</span>` : '';
   const solPill = r => r.solucao ? `<span class="r-pill" style="background:var(--green-soft,#e4f6ea);color:var(--green,#1f8a4c)">${esc(r.solucao.solucao)}</span>` : '<span class="r-pill" style="background:#fff4c9;color:#8a6a00">Pendente</span>';
 
   const B = window.RNC_ADAPTER(C.tipo);
@@ -37,6 +39,20 @@
 
   // ---- formulário ----
   const fotos = [];   // { blob, ext, url }
+  // campos BPF (nível 1), iguais em todos os tipos: entram depois da descrição
+  const GRAV = { 'Crítica': 'Risco à saúde do consumidor: avaliar recall', 'Maior': 'Não pode ser usado/vendido, sem risco à saúde', 'Menor': 'Embalagem/transporte sem afetar o produto' };
+  $('#descricao').closest('label').insertAdjacentHTML('afterend', `
+    <label class="r-f">Lote<input id="lote" autocomplete="off" autocapitalize="characters" placeholder="Lote da MP ou do produto acabado"></label>
+    <label class="r-f">Gravidade<select id="gravidade"><option value="">Escolha…</option>${Object.entries(GRAV).map(([k, v]) => `<option value="${k}">${k} · ${v}</option>`).join('')}</select></label>
+    <label class="r-f">Ação imediata<select id="acao_imediata"><option value="">Escolha…</option>${['Segregado/quarentena', 'Devolvido ao fornecedor', 'Reposto ao cliente', 'Reembolsado', 'Descartado', 'Sem ação necessária'].map(o => `<option>${o}</option>`).join('')}</select></label>
+    <label class="r-f">Detalhe da ação<input id="tratativa" autocomplete="off" placeholder="Opcional"></label>
+    <div class="r-f full" id="avCrit" hidden style="background:#fdecea;color:#c0392b;border-radius:12px;padding:10px 14px;font-weight:700">RNC crítica: ao salvar, o Hub abre um estudo de melhoria e avisa a RT e o Waldo por e-mail.</div>`);
+  $('#gravidade').onchange = () => { $('#avCrit').hidden = $('#gravidade').value !== 'Crítica'; };
+  C.obrig.push(['lote', 'o lote'], ['gravidade', 'a gravidade'], ['acao_imediata', 'a ação imediata']);
+  C.campos.push('lote', 'gravidade', 'acao_imediata', 'tratativa');
+  C.limpar.push('lote', 'gravidade', 'acao_imediata', 'tratativa');
+  C.busca.push('lote');
+  C.csv.push(['Lote', r => r.lote], ['Gravidade', r => r.gravidade], ['Ação imediata', r => r.acao_imediata], ['Detalhe da ação', r => r.tratativa], ['Estudo', r => r.estudo_numero ? nEst(r.estudo_numero) : '']);
   $('#data').value = hoje();
   async function carregarOpcoes() {
     try {
@@ -86,15 +102,15 @@
       btn.textContent = fotos.length ? 'Enviando fotos…' : 'Salvando…';
       const dados = { data_recebimento: v('data') }; C.campos.forEach(k => { dados[k] = v(k); });
       const r = await B.criar(dados, fotos.map(f => ({ blob: f.blob, ext: f.ext })), (i, n) => { btn.textContent = `Enviando foto ${i} de ${n}…`; });
-      sucesso(r.numero);
+      sucesso(r.numero, r);
     } catch (e) { mostrarErro(e.message); }
     btn.disabled = false; btn.textContent = rotulo;
   };
 
-  function sucesso(numero) {
+  function sucesso(numero, r = {}) {
     $('#form').hidden = true;
     const ok = $('#ok'); ok.hidden = false;
-    ok.innerHTML = `<h2>✔ ${nRNC(numero)} registrada</h2><div>O registro foi salvo com ${fotos.length} foto(s).</div>
+    ok.innerHTML = `<h2>✔ ${nRNC(numero)} registrada</h2><div>O registro foi salvo com ${fotos.length} foto(s).</div>${r.estudo ? `<div style="margin-top:6px"><b>Estudo de melhoria ${nEst(r.estudo)} aberto.</b></div>` : ''}${r.aviso ? `<div style="margin-top:6px;color:#b5680a">Atenção: ${esc(r.aviso)}</div>` : ''}
       <div class="r-btns"><button class="r-btn main" id="outra">Registrar outra avaria da mesma NF</button><button class="r-btn sec" id="nova">Nova RNC</button></div>`;
     const limpar = manter => {
       C.manter.forEach(id => { if (!manter) $('#' + id).value = ''; });
@@ -117,7 +133,7 @@
   function desenharLista() {
     const q = $('#busca').value.trim().toLowerCase();
     const L = registros.filter(r => !q || [nRNC(r.numero), ...C.busca.map(k => r[k])].join(' ').toLowerCase().includes(q));
-    $('#lista').innerHTML = L.length ? L.map(r => `<tr class="lk" data-id="${r.id}"><td data-l="Nº"><b>${nRNC(r.numero)}</b></td>${C.colunas.map(([l, fn]) => `<td data-l="${l}">${fn(r)}</td>`).join('')}<td data-l="Avaria"><span class="r-pill">${esc(r.codigo_avaria)} · ${esc(r.avaria_descricao)}</span></td><td data-l="Solução">${solPill(r)}</td><td data-l="Fotos">${r.fotos}</td></tr>`).join('')
+    $('#lista').innerHTML = L.length ? L.map(r => `<tr class="lk" data-id="${r.id}"><td data-l="Nº"><b>${nRNC(r.numero)}</b></td>${C.colunas.map(([l, fn]) => `<td data-l="${l}">${fn(r)}</td>`).join('')}<td data-l="Avaria"><span class="r-pill">${esc(r.codigo_avaria)} · ${esc(r.avaria_descricao)}</span> ${gravPill(r.gravidade)}</td><td data-l="Solução">${solPill(r)}</td><td data-l="Fotos">${r.fotos}</td></tr>`).join('')
       : `<tr><td colspan="${C.colunas.length + 4}" style="padding:18px">Nenhuma RNC encontrada.</td></tr>`;
     $('#lista').querySelectorAll('tr.lk').forEach(tr => tr.onclick = () => abrirDetalhe(tr.dataset.id));
   }
@@ -135,6 +151,8 @@
       $('#detalhe').innerHTML = `<div class="r-btns no-print" style="margin-bottom:16px"><button class="r-btn sec" id="volta">← Voltar</button><button class="r-btn sec" onclick="window.print()">Imprimir / PDF</button></div>
         <h2 style="margin-bottom:12px">${nRNC(r.numero)}</h2>
         <dl>${C.detalhe.map(([l, fn]) => `<dt>${l}</dt><dd>${fn(r)}</dd>`).join('')}<dt>Código da avaria</dt><dd>${esc(r.codigo_avaria)} - ${esc(r.avaria_descricao)}</dd><dt>Descrição</dt><dd>${esc(r.descricao)}</dd>${r.observacao ? `<dt>Observação</dt><dd>${esc(r.observacao)}</dd>` : ''}
+        <dt>Lote</dt><dd>${esc(r.lote || '—')}</dd><dt>Gravidade</dt><dd>${gravPill(r.gravidade) || '—'}</dd><dt>Ação imediata</dt><dd>${esc(r.acao_imediata || '—')}${r.tratativa ? ' · ' + esc(r.tratativa) : ''}</dd>
+        <dt>Estudo de melhoria</dt><dd>${r.estudo_numero ? '<b>' + nEst(r.estudo_numero) + '</b>' : '—'}</dd>
         <dt>Registrado por</dt><dd>${esc(r.registrado_por)} em ${new Date(r.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</dd>
         <dt>Solução</dt><dd>${r.solucao ? `<b>${esc(r.solucao.solucao)}</b>${r.solucao.observacao ? ' · ' + esc(r.solucao.observacao) : ''}<br><span style="opacity:.6">${esc(r.solucao.registrado_por_nome)} em ${new Date(r.solucao.registrado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</span>` : '<span class="r-pill" style="background:#fff4c9;color:#8a6a00">Pendente</span>'}</dd></dl>
         ${r.opcoesSolucao ? `<div class="no-print" style="margin-top:14px;padding:14px;border:1px solid rgba(0,0,0,.1);border-radius:14px;background:rgba(255,255,255,.7)">

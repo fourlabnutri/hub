@@ -15,13 +15,13 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return erro(res, 405, 'use POST');
   try {
     const eu = await quem(req);
-    const SOL = ['sol-manutencao', 'sol-materiais', 'sol-registros', 'bioflora', 'reg-balanca', 'reg-camara'];
+    const SOL = ['sol-manutencao', 'sol-materiais', 'sol-registros', 'bioflora', 'reg-balanca', 'reg-camara', 'reg-iscas'];
     if (!eu || !SOL.some(p => eu.paginas.includes(p))) return erro(res, eu ? 403 : 401, eu ? 'sem acesso' : 'não autenticado');
     const b0 = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     const bio = String(b0.acao || '').startsWith('bio');
     const reg = String(b0.acao || '').startsWith('reg');
     if (bio && !eu.paginas.includes('bioflora')) return erro(res, 403, 'sem acesso à Bioflora');
-    if (reg && !eu.paginas.some(p => p === 'reg-balanca' || p === 'reg-camara')) return erro(res, 403, 'sem acesso aos Regulatórios');
+    if (reg && !eu.paginas.some(p => p.startsWith('reg-'))) return erro(res, 403, 'sem acesso aos Regulatórios');
     if (!bio && !reg && !SOL.slice(0, 3).some(p => eu.paginas.includes(p))) return erro(res, 403, 'sem acesso');
     if (!process.env.SUPABASE_SERVICE_KEY) return erro(res, 500, 'Falta SUPABASE_SERVICE_KEY no Vercel.');
     const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
@@ -29,6 +29,48 @@ export default async function handler(req, res) {
     const falta = e => /lab_|does not exist|relation/i.test(e.message) ? 'O banco do laboratório não está pronto: rode o SQL 007 no Supabase do Hub.' : e.message;
 
     // ---- Regulatórios (SQL 012): calibração de balanças e câmara de estabilidade ----
+    if (reg && b.tipo === 'iscas') {
+      if (!eu.paginas.includes('reg-iscas')) return erro(res, 403, 'sem acesso');
+      const fal = e => erro(res, 500, /reg_iscas/.test(e.message) ? 'Rode o SQL 014 no Supabase do Hub.' : e.message);
+      if (b.acao === 'regIscasFotos') {
+        const n = Math.min(Math.max(parseInt(b.qtd, 10) || 0, 1), 20), d = new Date(), pasta = `iscas/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`, out = [];
+        for (let i = 0; i < n; i++) { const path = `${pasta}/${randomUUID()}.jpg`, s2 = await sb.storage.from('rnc-fotos').createSignedUploadUrl(path); if (s2.error) return erro(res, 500, s2.error.message); out.push({ path, token: s2.data.token }); }
+        return res.status(200).json({ fotos: out });
+      }
+      if (b.acao === 'regIscasListar') {
+        const [c, v] = await Promise.all([sb.from('reg_iscas_caixas').select('*').eq('ativo', true).order('numero'),
+          sb.from('reg_iscas_vistorias').select('*, itens:reg_iscas_itens(*)').order('data', { ascending: false }).limit(60)]);
+        if (c.error) return fal(c.error); if (v.error) return fal(v.error);
+        return res.status(200).json({ caixas: c.data, vistorias: v.data });
+      }
+      if (b.acao === 'regIscasFoto') {
+        const ok = /^iscas\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.jpg$/.test(b.path || ''); if (!ok) return erro(res, 400, 'foto inválida');
+        const s2 = await sb.storage.from('rnc-fotos').createSignedUrl(b.path, 3600); if (s2.error) return erro(res, 500, s2.error.message);
+        return res.status(200).json({ url: s2.data.signedUrl });
+      }
+      if (b.acao === 'regIscasSalvar') {
+        const data = /^\d{4}-\d{2}-\d{2}$/.test(b.data || '') ? b.data : null;
+        if (!data) return erro(res, 400, 'Informe a data.');
+        const cx = await sb.from('reg_iscas_caixas').select('*').eq('ativo', true); if (cx.error) return fal(cx.error);
+        const it = Array.isArray(b.itens) ? b.itens : [], itens = [];
+        for (const c of cx.data) {
+          const x = it.find(y => y.caixa === c.numero);
+          if (!x) return erro(res, 400, `Preencha a caixa ${c.numero}.`);
+          if (x.consumo !== true && x.consumo !== false) return erro(res, 400, `Caixa ${c.numero}: teve consumo?`);
+          if (x.mortalidade !== true && x.mortalidade !== false) return erro(res, 400, `Caixa ${c.numero}: teve mortalidade?`);
+          if (!/^iscas\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.jpg$/.test(x.foto || '')) return erro(res, 400, `Caixa ${c.numero}: tire a foto da caixa.`);
+          const q = parseInt(x.qtd_iscas, 10);
+          itens.push({ caixa: c.numero, local: c.local, qtd_iscas: isFinite(q) ? q : null, consumo: x.consumo, mortalidade: x.mortalidade, foto: x.foto });
+        }
+        const v = await sb.from('reg_iscas_vistorias').insert({ data, produto: txt(b.produto, 80) || null, validade_isca: /^\d{4}-\d{2}-\d{2}$/.test(b.validade_isca || '') ? b.validade_isca : null,
+          observacao: txt(b.observacao, 1000) || null, registrado_por: eu.id, registrado_por_nome: eu.nome }).select('id').single();
+        if (v.error) return fal(v.error);
+        const w = await sb.from('reg_iscas_itens').insert(itens.map(i => ({ ...i, vistoria_id: v.data.id })));
+        if (w.error) { await sb.from('reg_iscas_vistorias').delete().eq('id', v.data.id); return fal(w.error); }
+        return res.status(200).json({ ok: true, id: v.data.id });
+      }
+      return erro(res, 400, 'ação desconhecida');
+    }
     if (reg) {
       const tipo = b.tipo === 'camara' ? 'camara' : 'balanca';
       if (!eu.paginas.includes('reg-' + tipo)) return erro(res, 403, 'sem acesso');

@@ -8,8 +8,8 @@
   const hoje = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const quando = iso => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
   const nRNC = r => 'RNC-' + String(r.numero).padStart(4, '0');
-  const TIPO = { recebimento: 'Recebimento', pedidos: 'Venda' };
-  const produto = r => r.tipo === 'pedidos' ? r.produto_nome : r.item_nome;
+  const TIPO = { recebimento: 'Recebimento', pedidos: 'Reclamação de cliente', producao: 'Produção / processo', qualidade: 'Controle de qualidade' };
+  const produto = r => r.tipo === 'recebimento' ? r.item_nome : r.produto_nome;
   const sb = window.supabase.createClient(HUB_CONFIG.SUPABASE_URL, HUB_CONFIG.SUPABASE_ANON_KEY);
   async function api(corpo) {
     const { data } = await sb.auth.getSession();
@@ -31,7 +31,7 @@
   function desenhar() {
     const L = filtrados(), d30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
     const av = contar(L, r => r.avaria_descricao)[0], tr = contar(L, r => r.transportadora)[0];
-    $('#kpis').innerHTML = `<div class="c-kpi"><div class="l">RNCs no filtro</div><div class="v">${L.length}</div><div class="f">${L.filter(r => r.tipo === 'recebimento').length} de recebimento · ${L.filter(r => r.tipo === 'pedidos').length} de vendas</div></div>
+    $('#kpis').innerHTML = `<div class="c-kpi"><div class="l">RNCs no filtro</div><div class="v">${L.length}</div><div class="f">${Object.keys(TIPO).map(t => L.filter(r => r.tipo === t).length + ' ' + TIPO[t].toLowerCase()).join(' · ')}</div></div>
       <div class="c-kpi"><div class="l">Últimos 30 dias</div><div class="v">${L.filter(r => r.data_recebimento >= d30).length}</div><div class="f">pela data de recebimento</div></div>
       <div class="c-kpi"><div class="l">Avaria mais comum</div><div class="v" style="font-size:18px">${av ? esc(av[0]) : '—'}</div><div class="f">${av ? av[1] + ' RNC' + (av[1] > 1 ? 's' : '') : ''}</div></div>
       <div class="c-kpi"><div class="l">Transportadora com mais RNCs</div><div class="v" style="font-size:18px">${tr ? esc(tr[0]) : '—'}</div><div class="f">${tr ? tr[1] + ' RNC' + (tr[1] > 1 ? 's' : '') : ''}</div></div>`;
@@ -74,9 +74,10 @@
       const linha = (l, v) => v ? `<dt>${l}</dt><dd>${v}</dd>` : '';
       const campos = r.tipo === 'pedidos'
         ? linha('Data do recebimento (cliente)', dBR(r.data_recebimento)) + linha('Número da NF', esc(r.nf)) + linha('Código de rastreio', esc(r.rastreio)) + linha('Transportadora', esc(r.transportadora)) + linha('Produto', esc(r.produto_nome)) + linha('Código de barras', esc(r.codigo_barras))
+        : r.tipo !== 'recebimento' ? linha('Data', dBR(r.data_recebimento)) + linha('Produto/material', esc(r.produto_nome)) + linha('Código do produto', esc(r.item_codigo)) + linha('Fornecedor', esc(r.fornecedor)) + linha('Número da NF', esc(r.nf))
         : linha('Data de recebimento', dBR(r.data_recebimento)) + linha('Número da NF', esc(r.nf)) + linha('Transportadora', esc(r.transportadora)) + linha('Fornecedor', esc(r.fornecedor)) + linha('Item', esc(r.item_nome)) + linha('Código do item', esc(r.item_codigo));
       $('#detalhe').innerHTML = voltar + `<h2 style="margin-bottom:4px">${nRNC(r)} <span class="tp ${r.tipo}" style="vertical-align:middle">${TIPO[r.tipo]}</span></h2><div class="st" style="margin-bottom:14px">Situação: ${esc((r.status || 'aberta').replace('_', ' '))}</div>
-        <dl>${campos}${linha('Código da avaria', esc(r.codigo_avaria) + ' - ' + esc(r.avaria_descricao))}${linha('Descrição', esc(r.descricao))}${linha('Observação', esc(r.observacao))}${linha('Registrado por', esc(r.registrado_por) + ' em ' + quando(r.created_at))}${linha('Solução', r.solucao ? '<b>' + esc(r.solucao.solucao) + '</b>' + (r.solucao.observacao ? ' · ' + esc(r.solucao.observacao) : '') + ' · ' + esc(r.solucao.registrado_por_nome) + ' em ' + quando(r.solucao.registrado_em) : 'Pendente')}</dl>
+        <dl>${campos}${linha('Código da avaria', esc(r.codigo_avaria) + ' - ' + esc(r.avaria_descricao))}${linha('Descrição', esc(r.descricao))}${linha('Lote', esc(r.lote))}${linha('Gravidade', esc(r.gravidade))}${linha('Ação imediata', r.acao_imediata ? esc(r.acao_imediata) + (r.tratativa ? ' · ' + esc(r.tratativa) : '') : '')}${linha('Estudo de melhoria', r.estudo_numero ? 'EM-' + String(r.estudo_numero).padStart(4, '0') : '')}${linha('Observação', esc(r.observacao))}${linha('Registrado por', esc(r.registrado_por) + ' em ' + quando(r.created_at))}${linha('Solução', r.solucao ? '<b>' + esc(r.solucao.solucao) + '</b>' + (r.solucao.observacao ? ' · ' + esc(r.solucao.observacao) : '') + ' · ' + esc(r.solucao.registrado_por_nome) + ' em ' + quando(r.solucao.registrado_em) : 'Pendente')}</dl>
         <h3 style="margin:18px 0 6px">Fotos (${r.fotos.length})</h3>${r.fotos.length ? '<div class="r-galeria">' + r.fotos.map(f => `<a href="${esc(f)}" target="_blank" rel="noopener"><img src="${esc(f)}" alt="Foto da avaria" loading="lazy"></a>`).join('') + '</div>' : '<div style="opacity:.6">Sem fotos.</div>'}`;
     } catch (e) { $('#detalhe').innerHTML = voltar + `<p>${esc(e.message)}</p>`; }
     $('#volta').onclick = () => mostrar(false);
