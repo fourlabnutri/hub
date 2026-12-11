@@ -24,7 +24,7 @@ const SECOES = {
   },
   canais: {
     canais: `select cast(dia as string) as dia, canal, investimento, impressoes, cliques, compras_plataforma, pedidos, receita from ${T('report_marketing_canal_dia')} where dia >= date_sub(current_date('America/Sao_Paulo'), interval 120 day)`,
-    anuncios: `select cast(dia as string) as dia, campanha_id, campanha, anuncio, conjunto_id, ad_id, conta_id, investimento, cliques_link, compras_meta, pedidos, receita from ${T('report_marketing_anuncio_utm_dia')} where dia >= date_sub(current_date('America/Sao_Paulo'), interval 120 day) and (investimento > 0 or pedidos > 0)`,
+    anuncios: `select cast(dia as string) as dia, campanha_id, campanha, anuncio, conjunto, conjunto_id, ad_id, conta_id, investimento, cliques_link, compras_meta, pedidos, receita from ${T('report_marketing_anuncio_utm_dia')} where dia >= date_sub(current_date('America/Sao_Paulo'), interval 120 day) and (investimento > 0 or pedidos > 0)`,
     catalogo: `select ad_id, anuncio, situacao_efetiva, campanha_id, campanha, conjunto_id, conjunto, conta_id from ${T('report_marketing_anuncios')} where situacao_efetiva = 'ACTIVE'`,
   },
   loja: {

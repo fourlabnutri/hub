@@ -261,6 +261,7 @@
   .alerta{ margin-top:14px; padding:10px 12px; border-radius:14px; background:var(--red-soft); color:#7a2a20; font-size:12px; display:grid; gap:3px; }
   .k .lbl .chip, .m1 .chip{ font-size:10px; padding:2px 7px; }
   .ic2{ font-size:11px; font-weight:800; }
+  .tg{ display:inline-block; width:18px; text-decoration:none !important; color:var(--orange); font-weight:800; }
 </style>
 <style>
   .nav-area{ font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.8px; color:rgba(255,255,255,.55); padding:14px 14px 2px; white-space:nowrap; opacity:0; transition:opacity .16s ease .04s; }
@@ -367,13 +368,21 @@ function donutB(parts){ const tot=parts.reduce((s,p)=>s+p.v,0)||1,C=2*Math.PI*42
 const roasTag = r => { const x=r.inv?r.rec/r.inv:0; return `<span class="rt ${x>=3?'g':x>=1.5?'y':x>0?'r':''}">${x?NUM(x,1)+'x':'—'}</span>`; };
 const viewSw = () => `<div class="vw no-print"><button class="${VIEW==='painel'?'on':''}" onclick="VIEW='painel';render()">Painel</button><button class="${VIEW==='analitico'?'on':''}" onclick="VIEW='analitico';render()">Analítico</button></div>`;
 
+const ABRE=new Set(); function tg(k){ ABRE.has(k)?ABRE.delete(k):ABRE.add(k); render(); }
 function render(){
   const per=periodo(), cmpR=comparacao(per), M=metr(per), C=cmpR?metr(cmpR):null;
   const pill=(id,l)=>`<button class="fpill ${S.preset===id?'active':''}" onclick="S.preset='${id}';if('${id}'==='custom'&&!S.ini){S.ini=addDias(HOJE,-13);S.fim=HOJE;}render()">${l}</button>`;
   const adsP=ADS.filter(noP(per));
   // campanhas Meta
-  const camp={}; adsP.forEach(r=>{ const x=camp[r.campanha_id]=camp[r.campanha_id]||{nome:r.campanha,inv:0,cl:0,cp:0,ped:0,rec:0}; x.inv+=r.investimento; x.cl+=r.cliques_link; x.cp+=r.compras_meta; x.ped+=r.pedidos; x.rec+=r.receita; });
+  const camp={}; adsP.forEach(r=>{ const x=camp[r.campanha_id]=camp[r.campanha_id]||{id:r.campanha_id,nome:r.campanha,inv:0,cl:0,cp:0,ped:0,rec:0}; x.inv+=r.investimento; x.cl+=r.cliques_link; x.cp+=r.compras_meta; x.ped+=r.pedidos; x.rec+=r.receita; });
   const campRows=Object.values(camp).filter(x=>x.inv>0||x.ped>0).sort((a,b)=>b.inv-a.inv);
+  // conjuntos de cada campanha (pela UTM do anúncio) e anúncios de cada conjunto
+  const NCONJ={}; CAT.forEach(c=>{ if(c.conjunto_id) NCONJ[c.conjunto_id]=c.conjunto; }); ADS.forEach(r=>{ if(r.conjunto_id&&r.conjunto) NCONJ[r.conjunto_id]=r.conjunto; });
+  const novo=()=>({inv:0,cl:0,cp:0,ped:0,rec:0}), soma5=(x,r)=>{ x.inv+=r.investimento; x.cl+=r.cliques_link; x.cp+=r.compras_meta; x.ped+=r.pedidos; x.rec+=r.receita; };
+  const conj={}; adsP.forEach(r=>{ const cid=r.campanha_id, k=r.conjunto_id||'_sem';
+    const c=(conj[cid]=conj[cid]||{})[k]=(conj[cid]||{})[k]||Object.assign(novo(),{id:k,nome:r.conjunto_id?(NCONJ[r.conjunto_id]||'Conjunto '+r.conjunto_id):'(sem conjunto identificado)',ads:{}});
+    soma5(c,r); const ka=r.ad_id||r.anuncio; soma5(c.ads[ka]=c.ads[ka]||Object.assign(novo(),{anuncio:r.anuncio,campanha:r.campanha,ad:r.ad_id,conta:r.conta_id,camp:r.campanha_id,conj:r.conjunto_id}),r); });
+  Object.keys(camp).forEach(id=>camp[id].id=id);
   // criativos (anúncios)
   const ad={}; adsP.forEach(r=>{ const k=(r.ad_id||r.anuncio)+'|'+r.campanha_id; const x=ad[k]=ad[k]||{anuncio:r.anuncio,campanha:r.campanha,ad:r.ad_id,conta:r.conta_id,camp:r.campanha_id,conj:r.conjunto_id,inv:0,cl:0,cp:0,ped:0,rec:0}; x.inv+=r.investimento; x.cl+=r.cliques_link; x.cp+=r.compras_meta; x.ped+=r.pedidos; x.rec+=r.receita; });
   const adRows=Object.values(ad).filter(x=>x.inv>0||x.ped>0);
@@ -437,14 +446,20 @@ function render(){
 
   const tbCanais=`<table class="tb"><thead><tr><th>Canal</th><th class="num">Investimento</th><th class="num">Cliques</th><th class="num">Compras (plataforma)</th><th class="num">Pedidos (Yampi)</th><th class="num">Receita</th><th class="num">CPA</th><th class="num">ROAS</th></tr></thead><tbody>
     ${canais.map(k=>{ const x=M.por[k]; return `<tr><td><b>${NOME[k]}</b></td><td class="num">${x.inv?BRL(x.inv):'—'}</td><td class="num">${x.cl?NUM(x.cl):'—'}</td><td class="num">${x.cp?NUM(x.cp):'—'}</td><td class="num"><b>${NUM(x.ped)}</b></td><td class="num">${BRL(x.rec)}</td><td class="num">${x.inv&&x.ped?BRL(x.inv/x.ped):'—'}</td><td class="num">${x.inv?roasTag(x):'—'}</td></tr>`; }).join('')}</tbody></table>`;
-  const tbCamp=`<table class="tb"><thead><tr><th>Campanha</th><th class="num">Investimento</th><th class="num">Cliques</th><th class="num">Compras (Meta)</th><th class="num">Pedidos (Yampi)</th><th class="num">Receita</th><th class="num">CPA</th><th class="num">ROAS</th></tr></thead><tbody>
-    ${campRows.map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td class="num">${BRL(x.inv)}</td><td class="num">${NUM(x.cl)}</td><td class="num">${NUM(x.cp)}</td><td class="num"><b>${NUM(x.ped)}</b></td><td class="num">${BRL(x.rec)}</td><td class="num">${x.ped?BRL(x.inv/x.ped):'—'}</td><td class="num">${roasTag(x)}</td></tr>`).join('')||'<tr><td colspan="8"><div class="empty">Sem campanhas no período.</div></td></tr>'}</tbody></table>`;
+  const linha=(x,rot,st)=>`<tr${st}><td>${rot}</td><td class="num">${BRL(x.inv)}</td><td class="num">${NUM(x.cl)}</td><td class="num">${NUM(x.cp)}</td><td class="num"><b>${NUM(x.ped)}</b></td><td class="num">${BRL(x.rec)}</td><td class="num">${x.ped?BRL(x.inv/x.ped):'—'}</td><td class="num">${x.inv?roasTag(x):'—'}</td></tr>`;
+  const tbCamp=`<div class="rodape no-print" style="justify-content:flex-end;gap:8px"><button class="btn-glass" onclick="campRows_abrir()">Abrir todas</button><button class="btn-glass" onclick="ABRE.clear();render()">Fechar todas</button></div>`+`<table class="tb"><thead><tr><th>Campanha › conjunto › anúncio</th><th class="num">Investimento</th><th class="num">Cliques</th><th class="num">Compras (Meta)</th><th class="num">Pedidos (Yampi)</th><th class="num">Receita</th><th class="num">CPA</th><th class="num">ROAS</th></tr></thead><tbody>
+    ${campRows.map(x=>{ const cs=Object.values(conj[x.id]||{}).filter(c=>c.inv>0||c.ped>0).sort((a,b)=>(a.id==='_sem')-(b.id==='_sem')||b.inv-a.inv), ab=ABRE.has(x.id);
+      return linha(x,`<a href="#" class="lnk tg" onclick="tg('${esc(x.id)}');return false">${cs.length?(ab?'▾':'▸'):''}</a><b>${esc(x.nome)}</b>${cs.length?`<span class="sub2"> · ${cs.filter(c=>c.id!=='_sem').length} conjunto(s)</span>`:''}`,'')
+        +(ab?cs.map(c=>{ const k=x.id+'|'+c.id, ac=ABRE.has(k), as=Object.values(c.ads).filter(a=>a.inv>0||a.ped>0).sort((a,b)=>b.inv-a.inv);
+          return linha(c,`<span style="padding-left:22px"></span><a href="#" class="lnk tg" onclick="tg('${esc(k)}');return false">${as.length?(ac?'▾':'▸'):''}</a>${esc(c.nome)}`,' style="background:rgba(233,103,9,.04)"')
+            +(ac?as.map(a=>linha(a,`<span style="padding-left:48px"></span>${linkAd(a)?`<a class="crv no-print" href="${esc(linkAd(a))}" target="_blank" rel="noopener" title="Ver no Meta" style="display:inline-flex;vertical-align:middle;margin-right:6px">${OLHO}</a>`:''}<span class="sub2" style="font-size:12.5px">${esc(a.anuncio)}</span>`,' style="background:rgba(233,103,9,.02)"')).join(''):''); }).join(''):''); }).join('')||'<tr><td colspan="8"><div class="empty">Sem campanhas no período.</div></td></tr>'}</tbody></table>`;
   const tbAds=`<table class="tb"><thead><tr><th>Criativo / campanha</th>${th('investimento','Investimento')}<th class="num">Cliques</th><th class="num">Compras (Meta)</th>${th('pedidos','Pedidos (Yampi)')}<th class="num">Receita</th>${th('cpa','CPA')}${th('retorno','ROAS')}</tr></thead><tbody>
     ${adRows.slice(0,S.pagAd).map(x=>`<tr><td>${celula(x)}</td><td class="num">${BRL(x.inv)}</td><td class="num">${NUM(x.cl)}</td><td class="num">${NUM(x.cp)}</td><td class="num"><b>${NUM(x.ped)}</b></td><td class="num">${BRL(x.rec)}</td><td class="num">${x.ped?BRL(x.inv/x.ped):'—'}</td><td class="num">${roasTag(x)}</td></tr>`).join('')||'<tr><td colspan="8"><div class="empty">Sem criativos no período.</div></td></tr>'}</tbody></table>
     ${adRows.length>S.pagAd?`<div class="rodape"><span class="note">Mostrando ${S.pagAd} de ${adRows.length}</span><button class="btn-glass no-print" onclick="S.pagAd+=20;render()">Ver mais</button></div>`:''}`;
   const analitico=`<div class="clientes glass"><div class="c-head"><div class="tabs2">${[['canais','Canais',canais.length],['camp','Campanhas',campRows.length],['ads','Criativos',adRows.length]].map(([id,l,n])=>`<button class="${ANA===id?'on':''}" onclick="ANA='${id}';render()">${l} <span class="cnt">${n}</span></button>`).join('')}</div></div>
     <div class="tb-wrap">${ANA==='canais'?tbCanais:ANA==='camp'?tbCamp:tbAds}</div></div>`;
 
+  window.campRows_abrir=()=>{ campRows.forEach(x=>ABRE.add(x.id)); render(); };
   document.getElementById('main').innerHTML = `
   <div class="r-head"><div class="tt"><h1>Canais e UTM</h1>${viewSw()}</div><button class="btn-glass no-print" onclick="window.print()">Imprimir / PDF</button></div>
   ${toolbar}

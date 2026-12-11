@@ -39,7 +39,7 @@ async function avisarCritica(r, estudo) {
   const para = String(process.env.RNC_EMAIL_PARA || 'waldo@fourlabnutri.com.br').split(',').map(x => x.trim()).filter(Boolean);
   // preferência: webhook do n8n (o fluxo do Junior manda o e-mail); sem ele, Resend
   if (process.env.N8N_RNC_WEBHOOK) {
-    const x = await fetch(process.env.N8N_RNC_WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ evento: 'rnc_critica', rnc: 'RNC-' + String(r.numero).padStart(4, '0'),
+    const x = await fetch(process.env.N8N_RNC_WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(process.env.N8N_RNC_TOKEN ? { 'X-Hub-Token': process.env.N8N_RNC_TOKEN } : {}) }, body: JSON.stringify({ evento: 'rnc_critica', rnc: 'RNC-' + String(r.numero).padStart(4, '0'),
       tipo: NOME_TIPO[r.tipo], codigo: r.codigo_avaria, codigo_descricao: r.avaria_descricao, produto: r.produto_nome || r.item_nome, lote: r.lote, nf: r.nf, descricao: r.descricao,
       acao_imediata: r.acao_imediata, acao_detalhe: r.tratativa, estudo: estudo ? 'EM-' + String(estudo).padStart(4, '0') : null, registrado_por: r.registrado_por_nome, registrado_em: new Date().toISOString() }) });
     return x.ok ? null : 'falha ao chamar o n8n: ' + x.status;
