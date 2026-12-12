@@ -24,8 +24,9 @@ const SECOES = {
   },
   canais: {
     canais: `select cast(dia as string) as dia, canal, investimento, impressoes, cliques, compras_plataforma, pedidos, receita from ${T('report_marketing_canal_dia')} where dia >= date_sub(current_date('America/Sao_Paulo'), interval 120 day)`,
-    anuncios: `select cast(dia as string) as dia, campanha_id, campanha, anuncio, conjunto, conjunto_id, ad_id, conta_id, investimento, cliques_link, compras_meta, pedidos, receita from ${T('report_marketing_anuncio_utm_dia')} where dia >= date_sub(current_date('America/Sao_Paulo'), interval 120 day) and (investimento > 0 or pedidos > 0)`,
+    anuncios: `select cast(dia as string) as dia, campanha_id, campanha, anuncio, conjunto, conjunto_id, ad_id, conta_id, investimento, impressoes, cliques_link, compras_meta, pedidos, receita from ${T('report_marketing_anuncio_utm_dia')} where dia >= date_sub(current_date('America/Sao_Paulo'), interval 120 day) and (investimento > 0 or pedidos > 0)`,
     catalogo: `select ad_id, anuncio, situacao_efetiva, campanha_id, campanha, conjunto_id, conjunto, conta_id from ${T('report_marketing_anuncios')} where situacao_efetiva = 'ACTIVE'`,
+    detalhes: `select ad_id, objetivo, criativo_instagram, criativo_post, link_preview, criativo_miniatura from ${T('report_marketing_anuncio_dia')} where dia >= date_sub(current_date('America/Sao_Paulo'), interval 120 day) and ad_id is not null qualify row_number() over (partition by ad_id order by dia desc) = 1`,
   },
   loja: {
     pedidos: `select cast(dia as string) as dia, status, status_grupo, valor_total, forma_pagamento, parcelas, uf, cliente_id, cliente_recorrente, utm_source, utm_medium, utm_campaign from ${T('report_loja_pedidos')} where dia >= date_sub(current_date('America/Sao_Paulo'), interval 180 day)`,
@@ -110,7 +111,7 @@ async function secao(nome) {
   const hit = cache.get(nome);
   if (hit && Date.now() - hit.t < TTL) return hit.v;
   const defs = SECOES[nome];
-  const v = Object.fromEntries(await Promise.all(Object.entries(defs).map(async ([k, sql]) => [k, await runQuery(sql)])));
+  const v = Object.fromEntries(await Promise.all(Object.entries(defs).map(async ([k, sql]) => [k, await (k === 'detalhes' ? runQuery(sql).catch(e => { console.error(e); return []; }) : runQuery(sql))])));
   cache.set(nome, { t: Date.now(), v });
   return v;
 }

@@ -262,6 +262,45 @@
   .k .lbl .chip, .m1 .chip{ font-size:10px; padding:2px 7px; }
   .ic2{ font-size:11px; font-weight:800; }
   .tg{ display:inline-block; width:18px; text-decoration:none !important; color:var(--orange); font-weight:800; }
+  /* campanhas › conjuntos › anúncios */
+  .fbar{ padding:10px 12px; margin-bottom:14px; border-radius:24px; display:flex; gap:10px 16px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+  .obj,.fs{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .obj button{ display:inline-flex; align-items:center; gap:7px; border:1px solid rgba(26,19,21,.1); background:rgba(255,255,255,.6); border-radius:99px; padding:8px 14px; font-size:12.5px; font-weight:700; color:var(--ink-2); cursor:pointer; }
+  .obj button i{ width:9px; height:9px; border-radius:50%; } .obj button small{ font-size:11px; font-weight:600; color:var(--muted); }
+  .obj button.on{ background:#fff; border-color:var(--orange); box-shadow:0 0 0 1px var(--orange) inset; color:var(--ink); }
+  .fs .sel select{ max-width:210px; text-overflow:ellipsis; } .fs .sel.at select{ background:var(--orange-soft); color:#a34a05; }
+  .sec{ display:flex; justify-content:space-between; align-items:center; margin:20px 4px 10px; } .sec h2{ font-size:18px; letter-spacing:-.3px; }
+  .g-pd{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:12px; }
+  .pd{ padding:16px 12px 10px; } .pd h3{ font-size:14px; padding:0 6px 8px; }
+  .pi,.ri{ display:grid; align-items:center; gap:9px; padding:7px 6px; border-radius:14px; cursor:pointer; }
+  .pi{ grid-template-columns:16px 38px minmax(0,1fr) auto; } .ri{ grid-template-columns:38px minmax(0,1fr) auto; }
+  .pi:hover,.ri:hover{ background:rgba(255,255,255,.85); } .pi em{ font-style:normal; font-size:12px; font-weight:800; color:var(--muted); text-align:center; }
+  .pi.um{ background:var(--orange-soft); } .pi.um em{ color:var(--orange); }
+  .mn{ width:38px; height:38px; flex:0 0 38px; border-radius:10px; overflow:hidden; background:linear-gradient(135deg, rgba(233,103,9,.28), rgba(115,27,88,.22)); display:block; } .mn img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .pn{ min-width:0; } .pn b{ display:block; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pn small{ display:block; font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pv{ text-align:right; white-space:nowrap; } .pv b{ display:block; font-size:13px; font-weight:800; } .pv small{ font-size:10.5px; color:var(--muted); }
+  .g-al{ display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:12px; margin-bottom:12px; }
+  .sp{ border-radius:26px; background:#fff; border:2px solid #c81e1e; overflow:hidden; } .sp.ut{ border-color:#b87500; }
+  .sp-h{ display:flex; justify-content:space-between; align-items:center; gap:12px; background:#c81e1e; color:#fff; padding:14px 20px; } .sp.ut .sp-h{ background:#b87500; }
+  .sp-h span{ display:block; font-size:13px; font-weight:700; } .sp-h b{ font-family:var(--font-title); font-size:26px; font-weight:700; letter-spacing:-.6px; line-height:1.2; } .sp-h small{ display:block; font-size:12px; }
+  .sp-h button{ border:0; background:#fff; color:#a31515; font-weight:800; font-size:12px; padding:9px 16px; border-radius:99px; cursor:pointer; white-space:nowrap; } .sp.ut .sp-h button{ color:#7a4d00; }
+  .sp-l{ padding:8px 12px; } .ri strong{ font-size:14px; font-weight:800; color:#c81e1e; white-space:nowrap; } .ut .ri strong{ color:#8a5800; } .ri:hover{ background:rgba(26,19,21,.04); }
+  .rk[data-fc],.rk[data-fj]{ border-radius:12px; padding:4px; margin:-4px; } .rk[data-fc]:hover,.rk[data-fj]:hover{ background:rgba(255,255,255,.85); }
+  .busca{ max-width:340px; } .sub-tabs button.on{ background:var(--orange); border-color:var(--orange); } .sub-tabs button.sem.on{ background:#c81e1e; border-color:#c81e1e; } .sub-tabs button.utm.on{ background:#b87500; border-color:#b87500; }
+  .tv{ min-width:1180px; } .tv tbody tr{ cursor:pointer; } .tv td:first-child{ width:38%; max-width:0; min-width:380px; }
+  .ca{ display:flex; align-items:center; gap:10px; } .ca .pn{ flex:1; } .tv .n1 .pn b{ font-size:13.5px; }
+  .ch{ flex:0 0 32px; height:32px; border-radius:50%; display:grid; place-items:center; background:var(--orange-soft); color:var(--orange); transition:.15s; } tr:hover .ch{ background:var(--orange); color:#fff; } tr.ab .ch{ transform:rotate(90deg); background:var(--orange); color:#fff; }
+  .tv tr.n1.ab td{ background:#fff; } .tv tr.n2 td{ background:rgba(233,103,9,.06); } .tv tr.n2 td:first-child{ padding-left:34px; } .tv tr.n3 td{ background:rgba(255,255,255,.55); } .tv tr.n3 td:first-child{ padding-left:80px; }
+  .tv tbody tr:hover td{ background:#fff6ec; } .tv [tabindex]:focus-visible,.pi:focus-visible,.ri:focus-visible,.rk:focus-visible{ outline:2px solid var(--orange); outline-offset:-2px; }
+  .tp,.st{ flex:0 0 auto; font-size:10.5px; font-weight:800; padding:4px 9px; border-radius:99px; white-space:nowrap; } .tp{ color:var(--c); border:1.5px solid var(--c); background:#fff; }
+  .sem0{ background:#c81e1e; color:#fff; } .utm0{ background:#b87500; color:#fff; }
+  .z{ display:inline-block; min-width:26px; text-align:center; padding:3px 8px; border-radius:8px; color:#fff; background:#c81e1e; } .z.utm{ background:#b87500; }
+  .u{ display:block; font-size:10.5px; color:var(--muted); }
+  .ger{ flex:0 0 auto; font-size:11px; font-weight:700; color:var(--ink-2); text-decoration:none; border:1px solid var(--line); background:#fff; border-radius:99px; padding:5px 10px; } .ger:hover{ border-color:var(--orange); color:var(--orange); }
+  .or{ border:0; background:none; padding:0; font:inherit; color:inherit; text-transform:inherit; letter-spacing:inherit; cursor:pointer; } .or.on{ color:var(--orange); } .or i{ font-style:normal; margin-left:3px; }
+  .tv tfoot td{ font-weight:800; border-top:2px solid rgba(26,19,21,.15); }
+  @media (max-width:1250px){ .g-pd{ grid-template-columns:1fr 1fr; } }
+  @media (max-width:720px){ .g-pd,.g-al{ grid-template-columns:1fr; } .fs,.fs .sel,.fs .sel select{ width:100%; max-width:none; } .busca{ max-width:none; } .tv td:first-child{ min-width:300px; } }
 </style>
 <style>
   .nav-area{ font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.8px; color:rgba(255,255,255,.55); padding:14px 14px 2px; white-space:nowrap; opacity:0; transition:opacity .16s ease .04s; }
@@ -349,8 +388,8 @@ function colunas(rows, rot, alt){ const max=Math.max(1,...rows.map(r=>r.v));
 const sel = r => r>=3?['bom','Bom']:r>=1.5?['ok','Médio']:r>0?['ruim','Baixo']:['sem','—'];
 
 // ---------- visual BI (mesmo padrão dos outros módulos) ----------
-let VIEW='painel', ANA='canais';
-const CH={serie:'inv', camp:'rec'};
+let VIEW='painel', ANA='camp';
+const CH={serie:'inv', camp:'rec', nivel:'camp'};
 const MES3B=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const kv = v => { const [i,c]=(Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}).split(','); return `<small>R$</small>${i}<span style="opacity:.45">,${c}</span>`; };
 const kC = v => v>=1e6?'R$ '+(v/1e6).toFixed(1).replace('.',',')+' mi':v>=1e3?'R$ '+(v/1e3).toFixed(v>=1e4?0:1).replace('.',',')+' mil':'R$ '+Math.round(v||0);
@@ -368,98 +407,166 @@ function donutB(parts){ const tot=parts.reduce((s,p)=>s+p.v,0)||1,C=2*Math.PI*42
 const roasTag = r => { const x=r.inv?r.rec/r.inv:0; return `<span class="rt ${x>=3?'g':x>=1.5?'y':x>0?'r':''}">${x?NUM(x,1)+'x':'—'}</span>`; };
 const viewSw = () => `<div class="vw no-print"><button class="${VIEW==='painel'?'on':''}" onclick="VIEW='painel';render()">Painel</button><button class="${VIEW==='analitico'?'on':''}" onclick="VIEW='analitico';render()">Analítico</button></div>`;
 
-const ABRE=new Set(); function tg(k){ ABRE.has(k)?ABRE.delete(k):ABRE.add(k); render(); }
+// ---------- anúncios: detalhes, objetivo e filtros ----------
+const DET={}; (DATA.detalhes||[]).forEach(d=>{ DET[d.ad_id]=d; });
+const TIPOS={venda:['Venda','var(--orange)'],seguidores:['Seguidores','var(--purple)'],lead:['Leads','#1f7a8c'],alcance:['Alcance e tráfego','#8a7f78']};
+const NCONJ={}; CAT.forEach(c=>{ if(c.conjunto_id) NCONJ[c.conjunto_id]=c.conjunto; }); ADS.forEach(r=>{ if(r.conjunto_id&&r.conjunto) NCONJ[r.conjunto_id]=r.conjunto; });
+// objetivo da campanha: o nome manda; sem pista no nome, vale o objetivo cadastrado no Meta
+const TIPO={}; (()=>{ const o={},v={}; ADS.forEach(r=>{ const d=DET[r.ad_id]; if(d&&d.objetivo) o[r.campanha_id]=d.objetivo; const x=v[r.campanha_id]=v[r.campanha_id]||{n:r.campanha||'',p:0}; x.p+=(r.pedidos||0)+(r.compras_meta||0); });
+  Object.keys(v).forEach(id=>{ const n=v[id].n.toUpperCase(), b=String(o[id]||'').toUpperCase();
+    TIPO[id]=/PERFIL|SEGUIDOR|FOLLOW/.test(n)?'seguidores':/LEAD/.test(n)?'lead':/VENDA|RMKT|REMARKETING|CATALOGO|BLACK/.test(n)?'venda':/SALES|CONVERSIONS/.test(b)?'venda':/LEAD/.test(b)?'lead':b?'alcance':v[id].p>0?'venda':'alcance'; }); })();
+const kConj = r => r.conjunto_id || 'sem|'+r.campanha_id;
+const kAd = r => (r.ad_id||'n:'+r.anuncio)+'|'+r.campanha_id;
+const F={tipo:'',camp:'',conj:'',ad:'',sit:'',q:''}, ABRE=new Set(), ORD={k:'inv',d:-1}; let pagAd=25;
+const filtrado = () => !!(F.tipo||F.camp||F.conj||F.ad);
+const passa = r => (!F.tipo||TIPO[r.campanha_id]===F.tipo)&&(!F.camp||r.campanha_id===F.camp)&&(!F.conj||kConj(r)===F.conj)&&(!F.ad||kAd(r)===F.ad);
+function setF(k,v){ F[k]=v; if(k==='tipo') F.camp=F.conj=F.ad=''; if(k==='camp') F.conj=F.ad=''; if(k==='conj') F.ad=''; pagAd=25; render(); }
+function limpaF(){ Object.keys(F).forEach(k=>F[k]=''); render(); }
+function busca(v){ F.q=v; render(); const i=document.getElementById('q'); if(i){ i.focus(); i.setSelectionRange(v.length,v.length); } }
+function ordena(k){ if(ORD.k===k) ORD.d*=-1; else { ORD.k=k; ORD.d=k==='nome'||k==='custo'?1:-1; } render(); }
+const novoT=()=>({inv:0,imp:0,cl:0,cp:0,ped:0,rec:0});
+const soma6=(x,r)=>{ x.inv+=r.investimento||0; x.imp+=r.impressoes||0; x.cl+=r.cliques_link||0; x.cp+=r.compras_meta||0; x.ped+=r.pedidos||0; x.rec+=r.receita||0; return x; };
+function agrupa(rows,key,info){ const o={}; rows.forEach(r=>{ const k=key(r); soma6(o[k]=o[k]||Object.assign(novoT(),{k,tipo:TIPO[r.campanha_id],camp:r.campanha_id},info(r)),r); }); return Object.values(o).filter(x=>x.inv>0||x.ped>0); }
+const iAd = r=>({nome:r.anuncio||'(sem nome)',sub:r.campanha,sub2:r.conjunto_id?NCONJ[r.conjunto_id]||'':'',ad:r.ad_id,conta:r.conta_id,conj:r.conjunto_id});
+const iConj = r=>({nome:r.conjunto_id?(NCONJ[r.conjunto_id]||'Conjunto '+r.conjunto_id):'(sem conjunto identificado)',sub:r.campanha});
+const roas = x => x.inv?x.rec/x.inv:0;
+const custo = x => !x.inv?null:x.tipo==='venda'?(x.ped?x.inv/x.ped:null):(x.cl?x.inv/x.cl:null);
+// situação: só cobra pedido de quem é campanha de venda
+const sit = x => x.ped>0?'com':x.tipo!=='venda'?'na':x.cp>=5?'utm':x.inv>=30?'sem':'pouco';
+function cmpL(a,b){ const g=x=>ORD.k==='nome'?x.nome.toLowerCase():ORD.k==='roas'?roas(x):ORD.k==='custo'?(custo(x)??1e12):x[ORD.k]; const p=g(a),q=g(b); return (p<q?-1:p>q?1:0)*ORD.d||b.inv-a.inv; }
+// links: o anúncio em si (Instagram › prévia › post) e, à parte, o Gerenciador
+const https = u => /^https:\/\//.test(u||'')?u:'';
+function linkVer(a){ const d=DET[a.ad]||{}; return https(d.criativo_instagram)||https(d.link_preview)||https(d.criativo_post)||(/^\d+_\d+$/.test(d.criativo_post||'')?'https://www.facebook.com/'+d.criativo_post:''); }
+const linkGer = a => a.ad?'https://adsmanager.facebook.com/adsmanager/manage/ads?act='+(a.conta||'')+(a.camp?'&selected_campaign_ids='+a.camp:'')+(a.conj?'&selected_adset_ids='+a.conj:'')+'&selected_ad_ids='+a.ad:'';
+const mini = a => { const d=DET[a.ad]||{}, u=https(d.criativo_miniatura); return `<span class="mn">${u?`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`; };
+const pTipo = t => `<span class="tp" style="--c:${(TIPOS[t]||TIPOS.alcance)[1]}">${(TIPOS[t]||TIPOS.alcance)[0]}</span>`;
+const pSit = x => ({sem:'<span class="st sem0">SEM PEDIDO</span>',utm:'<span class="st utm0" title="O Meta registrou compras, mas nenhum pedido da Yampi chegou com essa UTM">CONFERIR UTM</span>'})[sit(x)]||'';
+const abreAd = a => { const u=linkVer(a)||linkGer(a); return u?`data-url="${esc(u)}" tabindex="0" title="Abrir o anúncio"`:''; };
+
+document.getElementById('main').addEventListener('click',e=>{ if(e.target.closest('a,button,select,input')) return;
+  const el=e.target.closest('[data-url],[data-abre],[data-fc],[data-fj]'); if(!el) return; const d=el.dataset;
+  if(d.url) window.open(d.url,'_blank','noopener'); else if(d.abre){ ABRE.has(d.abre)?ABRE.delete(d.abre):ABRE.add(d.abre); render(); }
+  else if(d.fj){ F.camp=d.camp; F.conj=d.fj; F.ad=''; render(); } else if(d.fc) setF('camp',d.fc); });
+document.getElementById('main').addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.matches('[data-url],[data-abre],[data-fc],[data-fj]')) e.target.click(); });
+
 function render(){
-  const per=periodo(), cmpR=comparacao(per), M=metr(per), C=cmpR?metr(cmpR):null;
-  const pill=(id,l)=>`<button class="fpill ${S.preset===id?'active':''}" onclick="S.preset='${id}';if('${id}'==='custom'&&!S.ini){S.ini=addDias(HOJE,-13);S.fim=HOJE;}render()">${l}</button>`;
-  const adsP=ADS.filter(noP(per));
-  // campanhas Meta
-  const camp={}; adsP.forEach(r=>{ const x=camp[r.campanha_id]=camp[r.campanha_id]||{id:r.campanha_id,nome:r.campanha,inv:0,cl:0,cp:0,ped:0,rec:0}; x.inv+=r.investimento; x.cl+=r.cliques_link; x.cp+=r.compras_meta; x.ped+=r.pedidos; x.rec+=r.receita; });
-  const campRows=Object.values(camp).filter(x=>x.inv>0||x.ped>0).sort((a,b)=>b.inv-a.inv);
-  // conjuntos de cada campanha (pela UTM do anúncio) e anúncios de cada conjunto
-  const NCONJ={}; CAT.forEach(c=>{ if(c.conjunto_id) NCONJ[c.conjunto_id]=c.conjunto; }); ADS.forEach(r=>{ if(r.conjunto_id&&r.conjunto) NCONJ[r.conjunto_id]=r.conjunto; });
-  const novo=()=>({inv:0,cl:0,cp:0,ped:0,rec:0}), soma5=(x,r)=>{ x.inv+=r.investimento; x.cl+=r.cliques_link; x.cp+=r.compras_meta; x.ped+=r.pedidos; x.rec+=r.receita; };
-  const conj={}; adsP.forEach(r=>{ const cid=r.campanha_id, k=r.conjunto_id||'_sem';
-    const c=(conj[cid]=conj[cid]||{})[k]=(conj[cid]||{})[k]||Object.assign(novo(),{id:k,nome:r.conjunto_id?(NCONJ[r.conjunto_id]||'Conjunto '+r.conjunto_id):'(sem conjunto identificado)',ads:{}});
-    soma5(c,r); const ka=r.ad_id||r.anuncio; soma5(c.ads[ka]=c.ads[ka]||Object.assign(novo(),{anuncio:r.anuncio,campanha:r.campanha,ad:r.ad_id,conta:r.conta_id,camp:r.campanha_id,conj:r.conjunto_id}),r); });
-  Object.keys(camp).forEach(id=>camp[id].id=id);
-  // criativos (anúncios)
-  const ad={}; adsP.forEach(r=>{ const k=(r.ad_id||r.anuncio)+'|'+r.campanha_id; const x=ad[k]=ad[k]||{anuncio:r.anuncio,campanha:r.campanha,ad:r.ad_id,conta:r.conta_id,camp:r.campanha_id,conj:r.conjunto_id,inv:0,cl:0,cp:0,ped:0,rec:0}; x.inv+=r.investimento; x.cl+=r.cliques_link; x.cp+=r.compras_meta; x.ped+=r.pedidos; x.rec+=r.receita; });
-  const adRows=Object.values(ad).filter(x=>x.inv>0||x.ped>0);
-  const ord={pedidos:(a,b)=>b.ped-a.ped||b.inv-a.inv, investimento:(a,b)=>b.inv-a.inv, retorno:(a,b)=>(dv(b.rec,b.inv)||0)-(dv(a.rec,a.inv)||0), cpa:(a,b)=>(a.ped?a.inv/a.ped:1e9)-(b.ped?b.inv/b.ped:1e9)};
-  adRows.sort(ord[S.ordemAd]);
-  const semPedido=adRows.filter(x=>x.inv>=30&&x.ped===0).sort((a,b)=>b.inv-a.inv).slice(0,5);
-  // anúncios ativos, de campanhas que gastaram no período, que não tiveram nenhuma entrega
-  const campGasto=new Set(adsP.filter(r=>r.investimento>0).map(r=>r.campanha_id)), comLinha=new Set(adsP.map(r=>r.ad_id));
-  const semEntrega=CAT.filter(c=>campGasto.has(c.campanha_id)&&!comLinha.has(c.ad_id)).slice(0,8);
-  const linkAd = a => a.ad ? 'https://adsmanager.facebook.com/adsmanager/manage/ads?act='+(a.conta||'')+(a.camp?'&selected_campaign_ids='+a.camp:'')+(a.conj?'&selected_adset_ids='+a.conj:'')+'&selected_ad_ids='+a.ad : '';
-  const OLHO='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-  const celula = a => '<div class="adcell">'+(linkAd(a)?'<a class="crv no-print" href="'+esc(linkAd(a))+'" target="_blank" rel="noopener" title="Ver o criativo no Meta">'+OLHO+'</a>':'')+'<div><b>'+esc(a.anuncio)+'</b><div class="sub2">'+esc(a.campanha)+'</div></div></div>';
-  // séries diárias dos canais pagos
-  const ds=dias(per), serieInv=ds.map(d=>({l:d,v:soma(M.c.filter(r=>r.dia===d&&PAGOS.includes(r.canal)),'investimento')})), seriePed=ds.map(d=>({l:d,v:soma(M.c.filter(r=>r.dia===d&&PAGOS.includes(r.canal)),'pedidos')}));
-  const canais=Object.keys(NOME).filter(k=>M.por[k]);
-  const th = (k,l) => `<th class="num"><a href="#" class="lnk" onclick="S.ordemAd='${k}';render();return false" style="${S.ordemAd===k?'text-decoration:underline':'font-weight:600;color:inherit'}">${l}</a></th>`;
+  const per=periodo(), cmpR=comparacao(per), fil=filtrado();
+  const base=ADS.filter(noP(per)), adsP=base.filter(passa);
+  let M=metr(per), C=cmpR?metr(cmpR):null;
+  // com filtro de anúncio, os números passam a ser só do recorte (Meta)
+  const recorte=rg=>{ const t=ADS.filter(noP(rg)).filter(passa).reduce(soma6,novoT()); return {inv:t.inv,ped:t.ped,rec:t.rec,cl:t.cl,imp:t.imp,cpa:t.inv?dv(t.inv,t.ped):null,roas:dv(t.rec,t.inv)}; };
+  const cobertura=M.cobertura, porCanal=M.por, linhasCanal=M.c;
+  if(fil){ M=recorte(per); C=cmpR?recorte(cmpR):null; } else { const c=x=>soma(PAGOS.map(k=>x.por[k]||{cl:0}),'cl'); M.cl=c(M); if(C) C.cl=c(C); }
+
+  const camps=agrupa(adsP,r=>r.campanha_id,r=>({nome:r.campanha||'(sem campanha)'})), conjs=agrupa(adsP,kConj,iConj), ads=agrupa(adsP,kAd,iAd);
+  const ds=dias(per), porDia={}; ds.forEach(d=>porDia[d]={inv:0,ped:0,rec:0});
+  if(fil) adsP.forEach(r=>{ const x=porDia[r.dia]; x.inv+=r.investimento||0; x.ped+=r.pedidos||0; x.rec+=r.receita||0; });
+  else linhasCanal.filter(r=>PAGOS.includes(r.canal)).forEach(r=>{ const x=porDia[r.dia]; x.inv+=r.investimento||0; x.ped+=r.pedidos||0; x.rec+=r.receita||0; });
+  const serie=ds.map(d=>({l:d,v:porDia[d][CH.serie]})), fmtS=CH.serie==='ped'?v=>NUM(v)+' pedidos':v=>BRL(v);
 
   const PER=[['hoje','Hoje'],['ontem','Ontem'],['u7','Últimos 7 dias'],['u30','Últimos 30 dias'],['mes','Este mês'],['mesant','Mês passado'],['custom','Personalizado…']];
   const CMP=[['nenhum','Sem comparação'],['anterior','vs período anterior'],['semana','vs semana anterior'],['mes','vs mês anterior'],['custom','vs personalizado…']];
-  const dChip=(cur,prev,inv)=>delta(cur,prev,inv);
-  const serieRec=ds.map(d=>({l:d,v:soma(M.c.filter(r=>r.dia===d&&PAGOS.includes(r.canal)),'receita')}));
-  const SER={inv:[serieInv,v=>BRL(v)],ped:[seriePed,v=>NUM(v)+' pedidos'],rec:[serieRec,v=>BRL(v)]}[CH.serie];
-  const canalRows=canais.filter(k=>M.por[k].inv||M.por[k].ped).map(k=>({l:NOME[k],v:M.por[k].rec,inv:M.por[k].inv,rec:M.por[k].rec,ped:M.por[k].ped})).sort((a,b)=>b.v-a.v);
-  const campTop=campRows.map(x=>({l:x.nome,v:CH.camp==='rec'?x.rec:x.inv?x.rec/x.inv:0,inv:x.inv,rec:x.rec,ped:x.ped})).sort((a,b)=>b.v-a.v).slice(0,6);
-  const adTop=adRows.slice().sort((a,b)=>b.ped-a.ped||b.rec-a.rec).slice(0,6).map(x=>({l:x.anuncio,v:x.ped,inv:x.inv,rec:x.rec,ped:x.ped}));
-  const pagos=PAGOS.map(k=>({k,v:(M.por[k]||{inv:0}).inv}));
-  const tk=M.ped?M.rec/M.ped:0, tkC=C&&C.ped?C.rec/C.ped:null;
-  const cl=soma(PAGOS.map(k=>M.por[k]||{cl:0}),'cl');
+  const ops=(rows,v,rot)=>`<option value="">${rot}</option>`+rows.map(x=>`<option value="${esc(x.k)}" ${x.k===v?'selected':''}>${esc(x.nome)}</option>`).join('');
+  const bT=base.filter(r=>!F.tipo||TIPO[r.campanha_id]===F.tipo), bC=bT.filter(r=>!F.camp||r.campanha_id===F.camp), bJ=bC.filter(r=>!F.conj||kConj(r)===F.conj);
+  const az=(a,b)=>a.nome.localeCompare(b.nome), oC=agrupa(bT,r=>r.campanha_id,r=>({nome:r.campanha||'(sem campanha)'})).sort(az), oJ=agrupa(bC,kConj,iConj).sort(az), oA=agrupa(bJ,kAd,iAd).sort(az);
+  // mantém o filtro visível mesmo se o item não teve entrega no período escolhido
+  const fixa=(rows,v,f)=>{ if(v&&!rows.some(x=>x.k===v)){ const r=ADS.find(f); if(r) rows.unshift({k:v,nome:(f===fC?r.campanha:f===fJ?iConj(r).nome:r.anuncio)+' (sem dados no período)'}); } };
+  const fC=r=>r.campanha_id===F.camp, fJ=r=>kConj(r)===F.conj, fA=r=>kAd(r)===F.ad; fixa(oC,F.camp,fC); fixa(oJ,F.conj,fJ); fixa(oA,F.ad,fA);
+  const invT={}; base.forEach(r=>{ const t=TIPO[r.campanha_id]; invT[t]=(invT[t]||0)+(r.investimento||0); });
 
   const toolbar=`<div class="toolbar glass no-print">
-    <div class="sel"><select onchange="S.preset=this.value;if(this.value==='custom'&&!S.ini){S.ini=addDias(HOJE,-13);S.fim=HOJE;}render()">${PER.map(([id,l])=>`<option value="${id}" ${S.preset===id?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="sel"><select aria-label="Período" onchange="S.preset=this.value;if(this.value==='custom'&&!S.ini){S.ini=addDias(HOJE,-13);S.fim=HOJE;}render()">${PER.map(([id,l])=>`<option value="${id}" ${S.preset===id?'selected':''}>${l}</option>`).join('')}</select></div>
     ${S.preset==='custom'?`<div class="dates"><input type="date" value="${S.ini}" onchange="S.ini=this.value;render()"><span class="muted">até</span><input type="date" value="${S.fim}" onchange="S.fim=this.value;render()"></div>`:''}
-    <div class="sel"><select onchange="S.cmp=this.value;if(this.value==='custom'&&!S.cini){S.cini=addDias(periodo()[0],-14);S.cfim=addDias(periodo()[0],-1);}render()">${CMP.map(([id,l])=>`<option value="${id}" ${S.cmp===id?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="sel"><select aria-label="Comparação" onchange="S.cmp=this.value;if(this.value==='custom'&&!S.cini){S.cini=addDias(periodo()[0],-14);S.cfim=addDias(periodo()[0],-1);}render()">${CMP.map(([id,l])=>`<option value="${id}" ${S.cmp===id?'selected':''}>${l}</option>`).join('')}</select></div>
     ${S.cmp==='custom'?`<div class="dates"><input type="date" value="${S.cini}" onchange="S.cini=this.value;render()"><span class="muted">até</span><input type="date" value="${S.cfim}" onchange="S.cfim=this.value;render()"></div>`:''}
-    <span class="pill-dt" style="margin-left:auto">${dBR(per[0])} – ${dBR(per[1])}</span></div>`;
+    <span class="pill-dt" style="margin-left:auto">${dBR(per[0])} – ${dBR(per[1])}</span></div>
+  <div class="fbar glass no-print">
+    <div class="obj">${[['','Tudo']].concat(Object.keys(TIPOS).filter(t=>invT[t]||F.tipo===t).map(t=>[t,TIPOS[t][0]])).map(([t,l])=>`<button class="${F.tipo===t?'on':''}" onclick="setF('tipo','${t}')">${t?`<i style="background:${TIPOS[t][1]}"></i>`:''}${l}${t?`<small>${kC(invT[t]||0)}</small>`:''}</button>`).join('')}</div>
+    <div class="fs">
+      <div class="sel ${F.camp?'at':''}"><select aria-label="Campanha" onchange="setF('camp',this.value)">${ops(oC,F.camp,'Todas as campanhas')}</select></div>
+      <div class="sel ${F.conj?'at':''}"><select aria-label="Conjunto" onchange="setF('conj',this.value)">${ops(oJ,F.conj,'Todos os conjuntos')}</select></div>
+      <div class="sel ${F.ad?'at':''}"><select aria-label="Anúncio" onchange="setF('ad',this.value)">${ops(oA,F.ad,'Todos os anúncios')}</select></div>
+      ${fil||F.sit||F.q?'<button class="btn-glass" onclick="limpaF()">Limpar ✕</button>':''}
+    </div></div>`;
+
+  // ---------- painel ----------
+  const tk=M.ped?M.rec/M.ped:0, tkC=C&&C.ped?C.rec/C.ped:null;
+  const vendaAds=ads.filter(x=>x.tipo==='venda'), comPed=vendaAds.filter(x=>x.ped>0).length;
+  const canalRows=Object.keys(NOME).filter(k=>porCanal[k]&&(porCanal[k].inv||porCanal[k].ped)).map(k=>({l:NOME[k],v:porCanal[k].rec,inv:porCanal[k].inv,rec:porCanal[k].rec})).sort((a,b)=>b.v-a.v);
+  const grupo=(CH.nivel==='conj'?conjs:camps).filter(x=>CH.camp==='rec'?x.rec>0:CH.camp==='roas'?x.rec>0&&x.inv>0:x.inv>0);
+  const vG=x=>CH.camp==='rec'?x.rec:CH.camp==='roas'?roas(x):x.inv, topG=grupo.sort((a,b)=>vG(b)-vG(a)).slice(0,7), maxG=Math.max(1e-9,...topG.map(vG));
+  const semPed=ads.filter(x=>sit(x)==='sem').sort((a,b)=>b.inv-a.inv), utm=ads.filter(x=>sit(x)==='utm').sort((a,b)=>b.cp-a.cp);
+  const podio=(tit,rows,val,sub,vazio)=>`<div class="pd glass"><h3>${tit}</h3>${rows.slice(0,5).map((x,i)=>`<div class="pi ${i?'':'um'}" ${abreAd(x)}><em>${i+1}</em>${mini(x)}<div class="pn"><b title="${esc(x.nome)}">${esc(x.nome)}</b><small title="${esc(x.sub)}">${esc(x.sub2||x.sub)}</small></div><div class="pv"><b>${val(x)}</b><small>${sub(x)}</small></div></div>`).join('')||`<div class="empty">${vazio}</div>`}</div>`;
+  const segs=ads.filter(x=>x.tipo==='seguidores'&&x.cl>0).sort((a,b)=>b.cl-a.cl);
+  const tops=`<div class="sec"><h2>Melhores anúncios</h2><button class="btn-glass no-print" onclick="VIEW='analitico';ANA='ads';render();scrollTo(0,0)">Ver todos</button></div>
+  <div class="g-pd">
+    ${podio('Venda',ads.filter(x=>x.rec>0).sort((a,b)=>b.rec-a.rec),x=>kC(x.rec),x=>NUM(x.ped)+(x.ped===1?' pedido':' pedidos'),'Nenhuma venda no período.')}
+    ${podio('ROAS',ads.filter(x=>x.ped>0&&x.inv>=30).sort((a,b)=>roas(b)-roas(a)),x=>NUM(roas(x),1)+'x',x=>kC(x.inv)+' investidos','Nenhum com R$ 30 ou mais e pedido.')}
+    ${podio('Volume',ads.filter(x=>x.imp>0).sort((a,b)=>b.imp-a.imp),x=>NUM(x.imp),x=>'impressões','Sem impressões no período.')}
+    ${podio('Seguidores',segs,x=>NUM(x.cl)+' cliques',x=>BRL(x.inv/x.cl)+' por clique','Nenhum anúncio de seguidores no período.')}
+  </div>`;
+  const itemR=x=>`<div class="ri" ${abreAd(x)}>${mini(x)}<div class="pn"><b title="${esc(x.nome)}">${esc(x.nome)}</b><small title="${esc(x.sub)}">${esc(x.sub)}</small></div>`;
+  const alertas=`${semPed.length?`<div class="sp"><div class="sp-h"><div><span>Anúncios de venda sem pedido</span><b>${kC(soma(semPed,'inv'))}</b><small>${semPed.length} ${semPed.length===1?'anúncio':'anúncios'} com R$ 30 ou mais</small></div><button class="no-print" onclick="VIEW='analitico';ANA='ads';F.sit='sem';render();scrollTo(0,0)">Ver todos</button></div>
+      <div class="sp-l">${semPed.slice(0,6).map(x=>itemR(x)+`<strong>${BRL(x.inv)}</strong></div>`).join('')}</div></div>`:''}
+    ${utm.length?`<div class="sp ut"><div class="sp-h"><div><span>Meta registrou compra, Yampi não</span><b>${NUM(soma(utm,'cp'))} compras</b><small>conferir a UTM de ${utm.length} ${utm.length===1?'anúncio':'anúncios'}</small></div><button class="no-print" onclick="VIEW='analitico';ANA='ads';F.sit='utm';render();scrollTo(0,0)">Ver todos</button></div>
+      <div class="sp-l">${utm.slice(0,6).map(x=>itemR(x)+`<strong>${NUM(x.cp)}</strong></div>`).join('')}</div></div>`:''}`;
+  const objs=Object.keys(TIPOS).map(t=>({l:TIPOS[t][0],c:TIPOS[t][1],v:soma(ads.filter(x=>x.tipo===t),'inv')})).filter(x=>x.v>0).map(x=>({...x,fmt:kC(x.v)}));
 
   const painel=`
   <div class="hero">
-    <div class="k glass"><div class="lbl">Investimento ${dChip(M.inv,C&&C.inv)}</div><div class="val">${kv(M.inv)}</div></div>
-    <div class="k hot"><div class="lbl">Receita atribuída ${dChip(M.rec,C&&C.rec)}</div><div class="val">${kv(M.rec)}</div></div>
-    <div class="k glass"><div class="lbl">ROAS ${dChip(M.roas||0,C&&C.roas)}</div><div class="val">${M.roas!=null?NUM(M.roas,2)+'<small style="font-size:.5em;opacity:.55">x</small>':'—'}</div></div>
-    <div class="k glass gcard"><div class="lbl">Pedidos com UTM</div>${gaugeB(M.cobertura)}</div>
+    <div class="k glass"><div class="lbl">Investimento ${delta(M.inv,C&&C.inv)}</div><div class="val">${kv(M.inv)}</div></div>
+    <div class="k hot"><div class="lbl">Receita atribuída ${delta(M.rec,C&&C.rec)}</div><div class="val">${kv(M.rec)}</div></div>
+    <div class="k glass"><div class="lbl">ROAS ${delta(M.roas||0,C&&C.roas)}</div><div class="val">${M.roas!=null?NUM(M.roas,2)+'<small style="font-size:.5em;opacity:.55">x</small>':'—'}</div></div>
+    ${fil?`<div class="k glass gcard"><div class="lbl">Anúncios de venda com pedido</div>${gaugeB(vendaAds.length?comPed/vendaAds.length*100:0)}</div>`:`<div class="k glass gcard"><div class="lbl">Pedidos com UTM</div>${gaugeB(cobertura)}</div>`}
   </div>
   <div class="mini">
-    <div class="glass m1"><span>Pedidos atribuídos ${dChip(M.ped,C&&C.ped)}</span><b>${NUM(M.ped)}</b></div>
-    <div class="glass m1"><span>Custo por pedido ${dChip(M.cpa||0,C&&C.cpa,true)}</span><b>${M.cpa!=null?kC(M.cpa):'—'}</b></div>
-    <div class="glass m1"><span>Ticket médio ${dChip(tk,tkC)}</span><b>${tk?kC(tk):'—'}</b></div>
-    <div class="glass m1"><span>Cliques</span><b>${NUM(cl)}</b></div>
+    <div class="glass m1"><span>Pedidos atribuídos ${delta(M.ped,C&&C.ped)}</span><b>${NUM(M.ped)}</b></div>
+    <div class="glass m1"><span>Custo por pedido ${delta(M.cpa||0,C&&C.cpa,true)}</span><b>${M.cpa!=null?kC(M.cpa):'—'}</b></div>
+    <div class="glass m1"><span>Ticket médio ${delta(tk,tkC)}</span><b>${tk?kC(tk):'—'}</b></div>
+    <div class="glass m1"><span>Cliques ${delta(M.cl,C&&C.cl)}</span><b>${NUM(M.cl)}</b></div>
+  </div>
+  ${tops}
+  ${alertas?`<div class="g-al">${alertas}</div>`:''}
+  <div class="g-main">
+    <div class="box glass"><div class="bh"><h2>Por dia</h2>${chipsB('serie',[['inv','Investimento'],['ped','Pedidos'],['rec','Receita']])}</div>${serieB(serie,fmtS)}</div>
+    <div class="box glass"><div class="bh"><h2>Verba do Meta por objetivo</h2></div>${objs.length?donutB(objs):'<div class="empty">Sem dados.</div>'}</div>
   </div>
   <div class="g-main">
-    <div class="box glass"><div class="bh"><h2>Por dia</h2>${chipsB('serie',[['inv','Investimento'],['ped','Pedidos'],['rec','Receita']])}</div>${serieB(SER[0],SER[1])}</div>
-    <div class="box glass ana"><div class="bh"><h2>Por canal</h2><button class="btn-glass" onclick="VIEW='analitico';ANA='canais';render();scrollTo(0,0)">Analítico →</button></div>
-      ${rankB(canalRows,r=>kC(r.rec),r=>r.inv?' '+roasTag(r):'')}</div>
-  </div>
-  <div class="g-tri">
-    <div class="box glass"><div class="bh"><h2>Campanhas do Meta</h2>${chipsB('camp',[['rec','Receita'],['roas','ROAS']])}</div>${rankB(campTop,r=>CH.camp==='rec'?kC(r.rec):NUM(r.v,1)+'x')}</div>
-    <div class="box glass"><div class="bh"><h2>Criativos que vendem</h2></div>${rankB(adTop,r=>NUM(r.ped)+' ped.')}</div>
-    <div class="box glass"><div class="bh"><h2>Verba por plataforma</h2></div>${donutB([{l:'Meta Ads',v:pagos[0].v,c:'var(--orange)',fmt:kC(pagos[0].v)},{l:'Google Ads',v:pagos[1].v,c:'var(--purple)',fmt:kC(pagos[1].v)}])}
-      ${semPedido.length?`<div class="alerta"><b>Sem pedido</b>${semPedido.map(a=>`<span>${esc(a.anuncio)} · ${kC(a.inv)}</span>`).join('')}</div>`:''}</div>
+    <div class="box glass"><div class="bh">${chipsB('nivel',[['camp','Campanhas'],['conj','Conjuntos']])}${chipsB('camp',[['rec','Receita'],['roas','ROAS'],['inv','Investimento']])}</div>
+      <div class="rank">${topG.map((x,i)=>`<div class="rk" tabindex="0" title="Filtrar" ${CH.nivel==='conj'?`data-fj="${esc(x.k)}" data-camp="${esc(x.camp)}"`:`data-fc="${esc(x.k)}"`}><span class="ic2">${i+1}</span><div class="nmr"><b title="${esc(x.nome)}">${esc(x.nome)}${CH.nivel==='conj'?` <small class="muted">${esc(x.sub)}</small>`:''}</b><div class="tr2"><i style="width:${vG(x)/maxG*100}%"></i></div></div><div class="vr">${CH.camp==='roas'?NUM(roas(x),1)+'x':kC(vG(x))}${CH.camp!=='roas'&&x.tipo==='venda'?' '+roasTag(x):''}</div></div>`).join('')||'<div class="empty">Sem dados.</div>'}</div></div>
+    ${fil?'':`<div class="box glass"><div class="bh"><h2>Por canal</h2></div>${rankB(canalRows,r=>kC(r.rec),r=>r.inv?' '+roasTag(r):'')}</div>`}
   </div>`;
 
-  const tbCanais=`<table class="tb"><thead><tr><th>Canal</th><th class="num">Investimento</th><th class="num">Cliques</th><th class="num">Compras (plataforma)</th><th class="num">Pedidos (Yampi)</th><th class="num">Receita</th><th class="num">CPA</th><th class="num">ROAS</th></tr></thead><tbody>
-    ${canais.map(k=>{ const x=M.por[k]; return `<tr><td><b>${NOME[k]}</b></td><td class="num">${x.inv?BRL(x.inv):'—'}</td><td class="num">${x.cl?NUM(x.cl):'—'}</td><td class="num">${x.cp?NUM(x.cp):'—'}</td><td class="num"><b>${NUM(x.ped)}</b></td><td class="num">${BRL(x.rec)}</td><td class="num">${x.inv&&x.ped?BRL(x.inv/x.ped):'—'}</td><td class="num">${x.inv?roasTag(x):'—'}</td></tr>`; }).join('')}</tbody></table>`;
-  const linha=(x,rot,st)=>`<tr${st}><td>${rot}</td><td class="num">${BRL(x.inv)}</td><td class="num">${NUM(x.cl)}</td><td class="num">${NUM(x.cp)}</td><td class="num"><b>${NUM(x.ped)}</b></td><td class="num">${BRL(x.rec)}</td><td class="num">${x.ped?BRL(x.inv/x.ped):'—'}</td><td class="num">${x.inv?roasTag(x):'—'}</td></tr>`;
-  const tbCamp=`<div class="rodape no-print" style="justify-content:flex-end;gap:8px"><button class="btn-glass" onclick="campRows_abrir()">Abrir todas</button><button class="btn-glass" onclick="ABRE.clear();render()">Fechar todas</button></div>`+`<table class="tb"><thead><tr><th>Campanha › conjunto › anúncio</th><th class="num">Investimento</th><th class="num">Cliques</th><th class="num">Compras (Meta)</th><th class="num">Pedidos (Yampi)</th><th class="num">Receita</th><th class="num">CPA</th><th class="num">ROAS</th></tr></thead><tbody>
-    ${campRows.map(x=>{ const cs=Object.values(conj[x.id]||{}).filter(c=>c.inv>0||c.ped>0).sort((a,b)=>(a.id==='_sem')-(b.id==='_sem')||b.inv-a.inv), ab=ABRE.has(x.id);
-      return linha(x,`<a href="#" class="lnk tg" onclick="tg('${esc(x.id)}');return false">${cs.length?(ab?'▾':'▸'):''}</a><b>${esc(x.nome)}</b>${cs.length?`<span class="sub2"> · ${cs.filter(c=>c.id!=='_sem').length} conjunto(s)</span>`:''}`,'')
-        +(ab?cs.map(c=>{ const k=x.id+'|'+c.id, ac=ABRE.has(k), as=Object.values(c.ads).filter(a=>a.inv>0||a.ped>0).sort((a,b)=>b.inv-a.inv);
-          return linha(c,`<span style="padding-left:22px"></span><a href="#" class="lnk tg" onclick="tg('${esc(k)}');return false">${as.length?(ac?'▾':'▸'):''}</a>${esc(c.nome)}`,' style="background:rgba(233,103,9,.04)"')
-            +(ac?as.map(a=>linha(a,`<span style="padding-left:48px"></span>${linkAd(a)?`<a class="crv no-print" href="${esc(linkAd(a))}" target="_blank" rel="noopener" title="Ver no Meta" style="display:inline-flex;vertical-align:middle;margin-right:6px">${OLHO}</a>`:''}<span class="sub2" style="font-size:12.5px">${esc(a.anuncio)}</span>`,' style="background:rgba(233,103,9,.02)"')).join(''):''); }).join(''):''); }).join('')||'<tr><td colspan="8"><div class="empty">Sem campanhas no período.</div></td></tr>'}</tbody></table>`;
-  const tbAds=`<table class="tb"><thead><tr><th>Criativo / campanha</th>${th('investimento','Investimento')}<th class="num">Cliques</th><th class="num">Compras (Meta)</th>${th('pedidos','Pedidos (Yampi)')}<th class="num">Receita</th>${th('cpa','CPA')}${th('retorno','ROAS')}</tr></thead><tbody>
-    ${adRows.slice(0,S.pagAd).map(x=>`<tr><td>${celula(x)}</td><td class="num">${BRL(x.inv)}</td><td class="num">${NUM(x.cl)}</td><td class="num">${NUM(x.cp)}</td><td class="num"><b>${NUM(x.ped)}</b></td><td class="num">${BRL(x.rec)}</td><td class="num">${x.ped?BRL(x.inv/x.ped):'—'}</td><td class="num">${roasTag(x)}</td></tr>`).join('')||'<tr><td colspan="8"><div class="empty">Sem criativos no período.</div></td></tr>'}</tbody></table>
-    ${adRows.length>S.pagAd?`<div class="rodape"><span class="note">Mostrando ${S.pagAd} de ${adRows.length}</span><button class="btn-glass no-print" onclick="S.pagAd+=20;render()">Ver mais</button></div>`:''}`;
-  const analitico=`<div class="clientes glass"><div class="c-head"><div class="tabs2">${[['canais','Canais',canais.length],['camp','Campanhas',campRows.length],['ads','Criativos',adRows.length]].map(([id,l,n])=>`<button class="${ANA===id?'on':''}" onclick="ANA='${id}';render()">${l} <span class="cnt">${n}</span></button>`).join('')}</div></div>
-    <div class="tb-wrap">${ANA==='canais'?tbCanais:ANA==='camp'?tbCamp:tbAds}</div></div>`;
+  // ---------- analítico ----------
+  const acha=x=>{ const q=F.q.trim().toLowerCase(); return (!q||[x.nome,x.sub,x.sub2].join(' ').toLowerCase().includes(q))&&(!F.sit||sit(x)===F.sit); };
+  const COL=[['inv','Investimento'],['imp','Impressões'],['cl','Cliques'],['cp','Compras (Meta)'],['ped','Pedidos (Yampi)'],['rec','Receita'],['custo','Custo por resultado'],['roas','ROAS']];
+  const cab=n=>`<thead><tr>${[['nome',n]].concat(COL).map(([k,l],i)=>`<th class="${i?'num':''}"><button class="or ${ORD.k===k?'on':''}" onclick="ordena('${k}')">${l}<i>${ORD.k===k?(ORD.d<0?'↓':'↑'):''}</i></button></th>`).join('')}</tr></thead>`;
+  const cels=x=>{ const v=x.tipo==='venda'||x.ped>0, c=custo(x), s=sit(x); return `<td class="num"><b>${BRL(x.inv)}</b></td><td class="num">${NUM(x.imp)}</td><td class="num">${NUM(x.cl)}</td><td class="num">${v?NUM(x.cp):'—'}</td><td class="num">${s==='sem'||s==='utm'?`<b class="z ${s}">0</b>`:v?`<b>${NUM(x.ped)}</b>`:'—'}</td><td class="num">${v?BRL(x.rec):'—'}</td><td class="num">${c!=null?BRL(c)+`<small class="u">por ${x.tipo==='venda'?'pedido':'clique'}</small>`:'—'}</td><td class="num">${v&&x.inv&&x.rec?roasTag(x):'—'}</td>`; };
+  const ger=x=>linkGer(x)?`<a class="ger no-print" href="${esc(linkGer(x))}" target="_blank" rel="noopener">Gerenciador</a>`:'';
+  const celAd=x=>`<div class="ca">${mini(x)}<div class="pn"><b>${esc(x.nome)}</b><small>${esc([x.sub,x.sub2].filter(Boolean).join(' › '))}</small></div>${pSit(x)}${ger(x)}</div>`;
+  const total=rows=>{ const t=rows.reduce((s,x)=>{ ['inv','imp','cl','cp','ped','rec'].forEach(k=>s[k]+=x[k]); return s; },novoT()); return `<tfoot><tr><td>Total</td><td class="num">${BRL(t.inv)}</td><td class="num">${NUM(t.imp)}</td><td class="num">${NUM(t.cl)}</td><td class="num">${NUM(t.cp)}</td><td class="num">${NUM(t.ped)}</td><td class="num">${BRL(t.rec)}</td><td class="num">${t.ped?BRL(t.inv/t.ped):'—'}</td><td class="num">${t.inv&&t.rec?NUM(t.rec/t.inv,1)+'x':'—'}</td></tr></tfoot>`; };
+  const vazio='<tr><td colspan="9"><div class="empty">Nada com esses filtros.</div></td></tr>';
+  const SETA='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+  const adsOk=ads.filter(acha).sort(cmpL), conjsOk=conjs.filter(acha).sort(cmpL);
+  // na árvore, a busca e a situação olham os anúncios; a linha da campanha segue com o total dela
+  const temF=!!(F.q.trim()||F.sit), kA=new Set(adsOk.map(x=>x.k)), campsOk=camps.filter(c=>!temF||acha(c)||ads.some(a=>a.camp===c.k&&kA.has(a.k))).sort(cmpL);
+  const tree=()=>campsOk.map(c=>{ const inteira=!temF||acha(c), aC=ads.filter(a=>a.camp===c.k&&(inteira||kA.has(a.k))), jC=conjs.filter(j=>j.camp===c.k&&aC.some(a=>(a.conj||'sem|'+a.camp)===j.k)).sort(cmpL), ab=ABRE.has(c.k);
+    return `<tr class="n1 ${ab?'ab':''}" data-abre="${esc(c.k)}" tabindex="0"><td><div class="ca"><span class="ch">${SETA}</span><div class="pn"><b>${esc(c.nome)}</b><small>${jC.length} ${jC.length===1?'conjunto':'conjuntos'} · ${aC.length} ${aC.length===1?'anúncio':'anúncios'}</small></div>${pTipo(c.tipo)}${pSit(c)}</div></td>${cels(c)}</tr>`+(ab?jC.map(j=>{ const k=c.k+'|'+j.k, aj=ABRE.has(k), as=aC.filter(a=>(a.conj||'sem|'+a.camp)===j.k).sort(cmpL);
+      return `<tr class="n2 ${aj?'ab':''}" data-abre="${esc(k)}" tabindex="0"><td><div class="ca"><span class="ch">${SETA}</span><div class="pn"><b>${esc(j.nome)}</b><small>${as.length} ${as.length===1?'anúncio':'anúncios'}</small></div>${pSit(j)}</div></td>${cels(j)}</tr>`+(aj?as.map(a=>`<tr class="n3" ${abreAd(a)}><td><div class="ca">${mini(a)}<div class="pn"><b>${esc(a.nome)}</b></div>${pSit(a)}${ger(a)}</div></td>${cels(a)}</tr>`).join(''):''); }).join(''):''); }).join('')||vazio;
+  window.abreTudo=n=>{ ABRE.clear(); if(n) camps.forEach(c=>ABRE.add(c.k)); if(n>1) conjs.forEach(j=>ABRE.add(j.camp+'|'+j.k)); render(); };
+  const canais=Object.keys(NOME).filter(k=>porCanal[k]);
+  const tbCanais=()=>`<table class="tb"><thead><tr><th>Canal</th><th class="num">Investimento</th><th class="num">Cliques</th><th class="num">Compras (plataforma)</th><th class="num">Pedidos (Yampi)</th><th class="num">Receita</th><th class="num">CPA</th><th class="num">ROAS</th></tr></thead><tbody>
+    ${canais.map(k=>{ const x=porCanal[k]; return `<tr><td><b>${NOME[k]}</b></td><td class="num">${x.inv?BRL(x.inv):'—'}</td><td class="num">${x.cl?NUM(x.cl):'—'}</td><td class="num">${x.cp?NUM(x.cp):'—'}</td><td class="num"><b>${NUM(x.ped)}</b></td><td class="num">${BRL(x.rec)}</td><td class="num">${x.inv&&x.ped?BRL(x.inv/x.ped):'—'}</td><td class="num">${x.inv?roasTag(x):'—'}</td></tr>`; }).join('')}</tbody></table>`;
+  const corpo={canais:tbCanais,
+    camp:()=>`<table class="tb tv">${cab('Campanha')}<tbody>${tree()}</tbody>${campsOk.length&&!temF?total(campsOk):''}</table>`,
+    conj:()=>`<table class="tb tv">${cab('Conjunto')}<tbody>${conjsOk.map(x=>`<tr class="n1" data-fj="${esc(x.k)}" data-camp="${esc(x.camp)}" tabindex="0" title="Filtrar por este conjunto"><td><div class="ca"><div class="pn"><b>${esc(x.nome)}</b><small>${esc(x.sub)}</small></div>${pTipo(x.tipo)}${pSit(x)}</div></td>${cels(x)}</tr>`).join('')||vazio}</tbody>${conjsOk.length?total(conjsOk):''}</table>`,
+    ads:()=>`<table class="tb tv">${cab('Anúncio')}<tbody>${adsOk.slice(0,pagAd).map(x=>`<tr class="n1" ${abreAd(x)}><td>${celAd(x)}</td>${cels(x)}</tr>`).join('')||vazio}</tbody>${adsOk.length?total(adsOk):''}</table>${adsOk.length>pagAd?`<div class="rodape no-print"><span class="note">${pagAd} de ${adsOk.length}</span><button class="btn-glass" onclick="pagAd+=25;render()">Ver mais</button></div>`:''}`}[ANA];
+  const SIT=[['','Todos'],['com','Com pedido'],['sem','Sem pedido'],['utm','Conferir UTM']];
+  const analitico=`<div class="clientes glass"><div class="c-head"><div class="tabs2">${[['camp','Campanhas',campsOk.length],['conj','Conjuntos',conjsOk.length],['ads','Anúncios',adsOk.length],['canais','Canais',canais.length]].map(([id,l,n])=>`<button class="${ANA===id?'on':''}" onclick="ANA='${id}';render()">${l} <span class="cnt">${n}</span></button>`).join('')}</div>
+      ${ANA==='canais'?'':`<div class="busca"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" aria-label="Buscar" placeholder="Buscar" value="${esc(F.q)}" oninput="busca(this.value)"></div>`}</div>
+    ${ANA==='canais'?'':`<div class="c-head" style="margin-top:10px"><div class="sub-tabs" style="margin:0">${SIT.map(([id,l])=>`<button class="${F.sit===id?'on':''} ${id}" onclick="setF('sit','${id}')">${l}</button>`).join('')}</div>${ANA==='camp'?`<div class="chips-f no-print"><button onclick="abreTudo(0)">Recolher</button><button onclick="abreTudo(1)">Abrir conjuntos</button><button onclick="abreTudo(2)">Abrir anúncios</button></div>`:''}</div>`}
+    <div class="tb-wrap">${corpo()}</div></div>`;
 
-  window.campRows_abrir=()=>{ campRows.forEach(x=>ABRE.add(x.id)); render(); };
   document.getElementById('main').innerHTML = `
   <div class="r-head"><div class="tt"><h1>Canais e UTM</h1>${viewSw()}</div><button class="btn-glass no-print" onclick="window.print()">Imprimir / PDF</button></div>
   ${toolbar}
