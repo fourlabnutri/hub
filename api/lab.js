@@ -74,7 +74,7 @@ export default async function handler(req, res) {
     if (reg) {
       const tipo = b.tipo === 'camara' ? 'camara' : 'balanca';
       if (!eu.paginas.includes('reg-' + tipo)) return erro(res, 403, 'sem acesso');
-      const fal = e => erro(res, 500, /reg_/.test(e.message) ? 'Rode o SQL 012 no Supabase do Hub.' : e.message);
+      const fal = e => erro(res, 500, /foto/.test(e.message) ? 'Rode o SQL 015 no Supabase do Hub.' : /reg_/.test(e.message) ? 'Rode o SQL 012 no Supabase do Hub.' : e.message);
       const num = v => { const n = Number(String(v ?? '').replace(',', '.')); return isFinite(n) && String(v ?? '').trim() !== '' ? n : null; };
       if (b.acao === 'regEquip') {
         const nome = txt(b.nome, 120);
@@ -82,6 +82,17 @@ export default async function handler(req, res) {
         const r = await sb.from('reg_equipamentos').select('nome, temp_alvo, umid_alvo').eq('tipo', tipo).eq('ativo', true).order('nome');
         if (r.error) return fal(r.error);
         return res.status(200).json({ equipamentos: r.data });
+      }
+      const fotoOk = p => /^balanca\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.jpg$/.test(p || '');
+      if (tipo === 'balanca' && b.acao === 'regFotoNova') {
+        const d = new Date(), path = `balanca/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}.jpg`;
+        const s2 = await sb.storage.from('rnc-fotos').createSignedUploadUrl(path); if (s2.error) return erro(res, 500, s2.error.message);
+        return res.status(200).json({ path, token: s2.data.token });
+      }
+      if (tipo === 'balanca' && b.acao === 'regFoto') {
+        if (!fotoOk(b.path)) return erro(res, 400, 'foto inválida');
+        const s2 = await sb.storage.from('rnc-fotos').createSignedUrl(b.path, 3600); if (s2.error) return erro(res, 500, s2.error.message);
+        return res.status(200).json({ url: s2.data.signedUrl });
       }
       const tab = 'reg_' + tipo;
       if (b.acao === 'regListar') {
@@ -99,6 +110,8 @@ export default async function handler(req, res) {
           Object.assign(f, { peso_padrao: num(b.peso_padrao), peso_medido: num(b.peso_medido), observacao: txt(b.observacao, 1000) || null });
           if (f.peso_padrao == null || f.peso_medido == null) return erro(res, 400, 'Informe o peso padrão e o medido.');
           if (b.conforme !== true && b.conforme !== false) return erro(res, 400, 'Marque Conforme ou Não conforme.');
+          if (!fotoOk(b.foto)) return erro(res, 400, 'Tire a foto da verificação.');
+          f.foto = b.foto;
           f.desvio = Math.round((f.peso_medido - f.peso_padrao) * 1000) / 1000; f.conforme = b.conforme;
         } else {
           for (const k of ['temp', 'umid', 'term_temp_min', 'term_temp_max', 'term_temp_dia', 'term_umid_min', 'term_umid_max', 'term_umid_dia']) f[k] = num(b[k]);

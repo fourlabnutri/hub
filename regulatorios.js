@@ -22,15 +22,28 @@
     ? inp('pp', 'Peso padrão (g)', 'Ex.: 1000') + inp('pm', 'Peso medido (g)') +
       `<label class="f">Desvio (g)<input id="dv" readonly tabindex="-1"></label>
        <label class="f">Conformidade<span class="opc" id="cf"><button type="button" data-v="1">Conforme</button><button type="button" data-v="0">Não conforme</button></span></label>
-       <label class="f full">Observação<input id="obs" maxlength="1000" placeholder="Opcional"></label>`
+       <label class="f full">Observação<input id="obs" maxlength="1000" placeholder="Opcional"></label>
+       <div class="f full" style="color:var(--muted)">Foto da verificação<div class="fotos" id="fts"></div><input type="file" id="inFoto" accept="image/*" hidden></div>`
     : `<div class="sub full">Medição da câmara</div>` + inp('t', 'Temperatura (°C)') + inp('u', 'Umidade (%)') +
       `<div class="sub full">Termômetro interno</div>` + inp('tmin', 'Temperatura mínima') + inp('umin', 'Umidade mínima') + inp('tmax', 'Temperatura máxima') + inp('umax', 'Umidade máxima') + inp('tdia', 'Temperatura do dia') + inp('udia', 'Umidade do dia') +
       `<div class="aviso full" id="fora" hidden></div>
        <label class="f full">Justificativa<textarea id="just" maxlength="1000" placeholder="Ex.: apagão, falta de água" style="min-height:80px"></textarea></label>`;
 
-  let conf = null;
+  let conf = null, foto = null;
+  async function reduzir(file) {
+    try {
+      const bmp = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      return await new Promise(r => c.toBlob(b => r(b || file), 'image/jpeg', 0.82));
+    } catch (e) { return file; }
+  }
+  function verFoto() {
+    $('#fts').innerHTML = foto ? `<div class="ft"><img src="${URL.createObjectURL(foto)}" alt="Foto da verificação"><button type="button" aria-label="Remover foto">✕</button></div>` : '<button type="button" class="add-ft">+ Foto</button>';
+    $('#fts button').onclick = () => { if (foto) { foto = null; verFoto(); } else $('#inFoto').click(); };
+  }
   if (TIPO === 'balanca') {
     const calc = () => { const a = num($('#pp').value), b = num($('#pm').value); $('#dv').value = a != null && b != null ? N(Math.round((b - a) * 1000) / 1000) : ''; };
+    verFoto(); $('#inFoto').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { foto = await reduzir(f); verFoto(); } };
     $('#pp').oninput = $('#pm').oninput = calc;
     document.querySelectorAll('#cf button').forEach(b => b.onclick = () => { conf = b.dataset.v === '1'; document.querySelectorAll('#cf button').forEach(x => x.classList.toggle('on', x === b)); b.classList.toggle('urg', !conf); });
   } else {
@@ -73,12 +86,21 @@
     else Object.assign(c, { temp: $('#t').value, umid: $('#u').value, term_temp_min: $('#tmin').value, term_temp_max: $('#tmax').value, term_temp_dia: $('#tdia').value,
       term_umid_min: $('#umin').value, term_umid_max: $('#umax').value, term_umid_dia: $('#udia').value, justificativa: $('#just').value });
     try {
+      if (TIPO === 'balanca') {
+        if (num(c.peso_padrao) == null || num(c.peso_medido) == null) throw new Error('Informe o peso padrão e o medido.');
+        if (conf == null) throw new Error('Marque Conforme ou Não conforme.');
+        if (!foto) throw new Error('Tire a foto da verificação.');
+        bt.textContent = 'Enviando foto…';
+        const s = await api('regFotoNova'), up = await hub.storage.from('rnc-fotos').uploadToSignedUrl(s.path, s.token, foto, { contentType: 'image/jpeg' });
+        if (up.error) throw new Error('Foto: ' + up.error.message);
+        c.foto = s.path;
+      }
       await api('regSalvar', c);
       document.querySelectorAll('#campos input:not([readonly]), #campos textarea').forEach(i => { i.value = ''; i.classList.remove('fora'); });
-      if (TIPO === 'balanca') { $('#dv').value = ''; conf = null; document.querySelectorAll('#cf button').forEach(x => x.classList.remove('on', 'urg')); } else $('#fora').hidden = true;
+      if (TIPO === 'balanca') { $('#dv').value = ''; conf = null; foto = null; verFoto(); document.querySelectorAll('#cf button').forEach(x => x.classList.remove('on', 'urg')); } else $('#fora').hidden = true;
       $('#okBox').innerHTML = `<h2>Registro salvo</h2><div>${esc(c.equipamento)} · ${dBR(c.data)} ${esc(c.hora)}</div>`; $('#okBox').hidden = false; reset();
     } catch (x) { e.textContent = x.message; e.hidden = false; }
-    bt.disabled = false;
+    bt.disabled = false; bt.textContent = 'Registrar';
   };
 
   let R = [];
@@ -109,7 +131,7 @@
       const nc = L.filter(r => !r.conforme).length;
       $('#hTot').innerHTML = `<b>${L.length}</b> verificações · <b${nc ? ' class="fora"' : ''}>${nc}</b> não conformes`;
       $('#hLista').innerHTML = L.length ? `<div class="rl r cab"><span>Data</span><span>Hora</span><span>Equipamento</span><span>Padrão (g)</span><span>Medido (g)</span><span>Desvio</span><span>Resultado</span></div>` +
-        L.map(r => `<div class="rl r"><span>${dBR(r.data)}</span><span>${hh(r.hora)}</span><span><b>${esc(r.equipamento)}</b><small>${esc(r.registrado_por_nome || '')}${r.observacao ? ' · ' + esc(r.observacao) : ''}</small></span><span>${N(r.peso_padrao)}</span><span>${N(r.peso_medido)}</span><span>${N(r.desvio)}</span><span class="pill ${r.conforme ? 's-resolvido' : 'p-alta'}">${r.conforme ? 'Conforme' : 'Não conforme'}</span></div>`).join('')
+        L.map(r => `<div class="rl r"><span>${dBR(r.data)}</span><span>${hh(r.hora)}</span><span><b>${esc(r.equipamento)}</b><small>${esc(r.registrado_por_nome || '')}${r.observacao ? ' · ' + esc(r.observacao) : ''}</small>${r.foto ? `<button class="vf" type="button" data-p="${esc(r.foto)}">Ver foto</button>` : ''}</span><span>${N(r.peso_padrao)}</span><span>${N(r.peso_medido)}</span><span>${N(r.desvio)}</span><span class="pill ${r.conforme ? 's-resolvido' : 'p-alta'}">${r.conforme ? 'Conforme' : 'Não conforme'}</span></div>`).join('')
         : '<div class="empty">Nada registrado neste mês.</div>';
     } else {
       const al = n => EQ.find(e => e.nome === n) || {};
@@ -121,6 +143,10 @@
         : '<div class="empty">Nada registrado neste mês.</div>';
     }
   }
+  $('#hLista').addEventListener('click', async e => {
+    const b = e.target.closest('.vf'); if (!b) return; const w = window.open('', '_blank'); if (!w) return alert('Libere pop-ups para ver a foto.');
+    try { w.location = (await api('regFoto', { path: b.dataset.p })).url; } catch (x) { w.close(); alert(x.message); }
+  });
   $('#hPdf').onclick = () => {
     const L = [...lista()].sort((a, b) => (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || ''))), mes = $('#hMes').value.split('-').reverse().join('/');
     const eqs = [...new Set(L.map(r => r.equipamento))].join(', ') || $('#hEq').value || '—';
@@ -148,8 +174,8 @@
   $('#hCsv').onclick = () => {
     const n = v => v == null ? '' : String(v).replace('.', ',');
     const [cab, rows] = TIPO === 'balanca'
-      ? [['Equipamento', 'Data', 'Hora', 'Peso padrão (g)', 'Peso medido (g)', 'Desvio (g)', 'Conformidade', 'Observação', 'Responsável'],
-         lista().map(r => [r.equipamento, dBR(r.data), hh(r.hora), n(r.peso_padrao), n(r.peso_medido), n(r.desvio), r.conforme ? 'C' : 'NC', r.observacao, r.registrado_por_nome])]
+      ? [['Equipamento', 'Data', 'Hora', 'Peso padrão (g)', 'Peso medido (g)', 'Desvio (g)', 'Conformidade', 'Observação', 'Foto', 'Responsável'],
+         lista().map(r => [r.equipamento, dBR(r.data), hh(r.hora), n(r.peso_padrao), n(r.peso_medido), n(r.desvio), r.conforme ? 'C' : 'NC', r.observacao, r.foto ? 'Sim' : 'Não', r.registrado_por_nome])]
       : [['Equipamento', 'Data', 'Hora', 'Temperatura câmara', 'Umidade câmara', 'Temp. mínima', 'Umid. mínima', 'Temp. máxima', 'Umid. máxima', 'Temp. dia', 'Umid. dia', 'Justificativa', 'Responsável'],
          lista().map(r => [r.equipamento, dBR(r.data), hh(r.hora), n(r.temp), n(r.umid), n(r.term_temp_min), n(r.term_umid_min), n(r.term_temp_max), n(r.term_umid_max), n(r.term_temp_dia), n(r.term_umid_dia), r.justificativa, r.registrado_por_nome])];
     const txt = '﻿' + [cab, ...rows].map(l => l.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(';')).join('\r\n');
