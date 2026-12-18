@@ -73,7 +73,7 @@ const RAPIDAS_PADRAO = [
   const CONV = new Map();
   let fil = 'ag', busca = '', atual = null, MSG = [], temMaisMsg = false, temMaisConv = false, nAg = 0, carregandoAnt = false;
   let som = localStorage.getItem('wa-som') !== '0', RAP = RAPIDAS_PADRAO.slice(), rapNoBanco = false;
-  let ETAPAS = [], ETIQ = [], crmOk = false, vista = 'lista';
+  let ETAPAS = [], ETIQ = [], crmOk = false, vista = 'lista', MODELOS = [], modOk = false;
   const CE = new Map(), fEt = new Set();    // CE: telefone -> Set(etiqueta_id) · fEt: etiquetas filtradas
   const cor = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#8a7f78';
   const etapaDe = c => ETAPAS.find(e => e.id === c.etapa_id) || ETAPAS.find(e => e.padrao) || ETAPAS[0];
@@ -87,6 +87,90 @@ const RAPIDAS_PADRAO = [
   async function carregarRapidas() {
     const r = await db.from('respostas_rapidas').select('*').eq('ativo', true).order('ordem').order('atalho');
     if (!r.error) { RAP = r.data; rapNoBanco = true; }
+  }
+
+  async function carregarModelos() {
+    const r = await db.from('modelos').select('*').order('titulo');
+    modOk = !r.error; MODELOS = r.error ? [] : r.data;
+  }
+  const nVars = m => m ? Math.max(0, ...[...m.texto.matchAll(/\{\{(\d+)\}\}/g)].map(x => +x[1])) : 0;
+
+  // ---------- chamar contato (rodapé da lista) ----------
+  let sugL = [], sugSel = 0, tSug;
+  const digitos = t => String(t || '').replace(/\D/g, '');
+  function fecharSug() { $('#sug').hidden = true; sugL = []; }
+  async function sugerir() {
+    const t = $('#qc').value.trim(); if (!t) return fecharSug();
+    const dig = digitos(t), limpo = t.replace(/[,()%*\\]/g, ' ');
+    let L = [...CONV.values()].filter(c => (c.nome || '').toLowerCase().includes(t.toLowerCase()) || (dig.length >= 3 && c.telefone.includes(dig)));
+    if (L.length < 8) { const r = await db.from('conversas').select('*').or(`nome.ilike.%${limpo}%` + (dig.length >= 3 ? `,telefone.ilike.%${dig}%` : '')).limit(8);
+      if (!r.error) r.data.forEach(c => { if (!L.some(x => x.telefone === c.telefone)) L.push(c); }); }
+    if ($('#qc').value.trim() !== t) return;
+    sugL = L.slice(0, 8).map(c => ({ c }));
+    if (dig.length >= 10 && !L.some(c => c.telefone.endsWith(dig))) sugL.unshift({ novo: dig.length <= 11 ? '55' + dig : dig });
+    sugL.push({ abrir: true }); sugSel = 0;
+    $('#sug').innerHTML = sugL.map((x, i) => x.c ? `<button type="button" role="option" data-i="${i}" class="${i ? '' : 'sel'}">${avatar(x.c, 's')}<span class="n"><b>${esc(nomeDe(x.c))}</b><small>${esc(fmtFone(x.c.telefone))}${janela(x.c) > 0 ? ' · dentro das 24h' : ''}</small></span></button>`
+      : x.novo ? `<button type="button" role="option" data-i="${i}" class="${i ? '' : 'sel'}"><span class="novo-c">${IC.env}</span><span class="n"><b>Chamar ${esc(fmtFone(x.novo))}</b><small>Novo contato · com modelo da Meta</small></span></button>`
+      : `<button type="button" role="option" data-i="${i}" class="${i ? '' : 'sel'}"><span class="novo-c" style="background:var(--ink)">+</span><span class="n"><b>Nova conversa</b><small>Digitar telefone e escolher o modelo</small></span></button>`).join('');
+    $('#sug').hidden = false;
+  }
+  function usarSug(x) {
+    if (!x) return; const t = $('#qc').value.trim(); fecharSug(); $('#qc').value = '';
+    if (x.c) { if (vista === 'quadro') setVista('lista'); CONV.has(x.c.telefone) || CONV.set(x.c.telefone, x.c); abrir(x.c.telefone); }
+    else novaConversa(x.novo ? { telefone: x.novo } : digitos(t).length >= 8 ? { telefone: digitos(t) } : { nome: t });
+  }
+  $('#qc').oninput = () => { clearTimeout(tSug); tSug = setTimeout(sugerir, 200); };
+  $('#qc').onkeydown = e => {
+    if (e.key === 'Escape') return fecharSug();
+    if (e.key === 'Enter') { e.preventDefault(); if (sugL.length) usarSug(sugL[sugSel]); else novaConversa(digitos($('#qc').value).length >= 8 ? { telefone: digitos($('#qc').value) } : {}); return; }
+    if (!sugL.length || !['ArrowDown', 'ArrowUp'].includes(e.key)) return; e.preventDefault();
+    sugSel = (sugSel + (e.key === 'ArrowDown' ? 1 : -1) + sugL.length) % sugL.length;
+    $('#sug').querySelectorAll('[data-i]').forEach((b, i) => b.classList.toggle('sel', i === sugSel));
+  };
+  $('#sug').onmousedown = e => e.preventDefault();
+  $('#sug').onclick = e => { const b = e.target.closest('[data-i]'); if (b) usarSug(sugL[+b.dataset.i]); };
+  $('#qc').onblur = () => setTimeout(fecharSug, 150);
+  $('#nova').onclick = () => { const t = $('#qc').value.trim(); fecharSug(); $('#qc').value = ''; novaConversa(digitos(t).length >= 8 ? { telefone: digitos(t) } : t ? { nome: t } : {}); };
+
+  // nova conversa / modelo fora das 24h
+  function novaConversa(pre = {}) {
+    const v = document.createElement('div'); v.className = 'veu'; document.body.appendChild(v);
+    let mid = MODELOS[0] && MODELOS[0].id, vals = [];
+    const mod = () => MODELOS.find(m => m.id === mid);
+    const corpo = () => { const m = mod(); return m ? esc(m.texto).replace(/\{\{(\d+)\}\}/g, (_, i) => vals[i - 1] ? `<b>${esc(vals[i - 1])}</b>` : `<span style="color:var(--orange);font-weight:800">{{${i}}}</span>`) : ''; };
+    const prev = () => { const m = mod(); return m ? `<small class="av-m">Prévia</small><div class="b out tpl"><span class="tg">${IC.robo}Modelo · ${esc(m.nome)}</span>${corpo()}<span class="mt">agora</span></div>` : ''; };
+    const pinta = () => {
+      const m = mod(), n = nVars(m), c = pre.fixo ? CONV.get(pre.telefone) : null;
+      v.innerHTML = `<div class="folha vidro" role="dialog" aria-label="Nova conversa"><div class="folha-h"><h2>${pre.fixo ? 'Enviar modelo para ' + esc(nomeDe(c || pre)) : 'Nova conversa'}</h2><button class="ico" type="button" id="fx" aria-label="Fechar">${IC.x}</button></div>
+        <div class="folha-c">${!modOk ? `<div class="jan fora">${IC.aviso}Rode o SQL 018 no Supabase do Hub para usar os modelos.</div>`
+          : !MODELOS.length ? `<div class="jan fora">${IC.aviso}Nenhum modelo cadastrado. Cadastre os modelos aprovados na Meta em Configurar.</div>` : ''}
+          ${pre.fixo ? '' : `<label class="campo">Telefone (com DDD)<input id="nt" inputmode="tel" placeholder="(11) 99999-0000" value="${esc(pre.telefone ? fmtFone(pre.telefone) : '')}"></label>
+          <label class="campo">Nome do cliente<input id="nn" maxlength="80" placeholder="Opcional" value="${esc(pre.nome || '')}"></label>`}
+          ${MODELOS.length ? `<label class="campo">Modelo aprovado<select id="nm">${MODELOS.map(x => `<option value="${x.id}" ${x.id === mid ? 'selected' : ''}>${esc(x.titulo)}</option>`).join('')}</select></label>
+          ${n ? `<div class="vars">${Array.from({ length: n }, (_, i) => `<label class="campo">Campo {{${i + 1}}}<input data-v="${i}" maxlength="300" value="${esc(vals[i] || '')}"></label>`).join('')}</div>` : ''}
+          <div class="prev-b" id="pv">${prev()}</div>` : ''}
+          <div class="err" id="nerr" hidden></div></div>
+        <div class="folha-r"><button class="pil" type="button" id="nc">Cancelar</button>${MODELOS.length ? `<button class="pil ok" type="button" id="ne">${IC.env.replace('<svg', '<svg width="16"')}Enviar modelo</button>` : `<button class="pil ok" type="button" id="ncfg">Cadastrar modelo</button>`}</div></div>`;
+      const fecha = () => v.remove();
+      $('#fx').onclick = $('#nc').onclick = fecha; v.onclick = e => { if (e.target === v) fecha(); };
+      const cf = $('#ncfg'); if (cf) cf.onclick = () => { fecha(); configurar('modelos'); };
+      const nm = $('#nm'); if (nm) nm.onchange = () => { mid = +nm.value; vals = []; pinta(); };
+      v.querySelectorAll('[data-v]').forEach(i => i.oninput = () => { vals[+i.dataset.v] = i.value; $('#pv').innerHTML = prev(); });
+      const ne = $('#ne'); if (ne) ne.onclick = async () => {
+        const tel = pre.fixo ? pre.telefone : digitos($('#nt').value), nome = pre.fixo ? '' : $('#nn').value.trim(), err = $('#nerr');
+        ne.disabled = true; err.hidden = true;
+        try {
+          const { mensagem, telefone } = await api('modelo', { telefone: tel, nome, modelo_id: mid, params: vals.slice(0, nVars(mod())) });
+          fecha(); toast('Modelo enviado');
+          if (!CONV.has(telefone)) CONV.set(telefone, { telefone, nome: nome || null, atendido: true, atendente: EMAIL, nao_lidas: 0, ultimo_texto: mensagem.texto, ultima_msg_em: mensagem.criado_em });
+          if (vista === 'quadro') setVista('lista');
+          if (atual === telefone) { if (!MSG.some(x => x.id === mensagem.id)) { MSG.push(mensagem); acrescentar(mensagem); } } else abrir(telefone);
+          desenharLista();
+        } catch (e) { err.textContent = e.message; err.hidden = false; ne.disabled = false; }
+      };
+      setTimeout(() => { const f = $('#nt') && !$('#nt').value ? $('#nt') : v.querySelector('[data-v]'); if (f) f.focus(); }, 60);
+    };
+    pinta();
   }
 
   async function carregarCrm() {
@@ -271,9 +355,10 @@ const RAPIDAS_PADRAO = [
   function atualizarJanela() {
     const el = $('#jan'); if (!el) return; const ms = janela(CONV.get(atual)), fora = ms <= 0;
     el.className = 'jan' + (fora ? ' fora' : ms < 3 * 3600e3 ? ' perto' : '');
-    el.innerHTML = fora ? IC.aviso + 'Passou de 24h desde a última mensagem do cliente: só dá para enviar um modelo aprovado.' : `${IC.relogio}Responder em até ${Math.floor(ms / 3600e3)}h${String(Math.floor(ms % 3600e3 / 60e3)).padStart(2, '0')}`;
+    el.innerHTML = fora ? IC.aviso + '<span>Passou de 24h desde a última mensagem do cliente: só dá para enviar um modelo aprovado.</span><button class="pil ok" type="button" id="envMod">Enviar modelo</button>' : `${IC.relogio}Responder em até ${Math.floor(ms / 3600e3)}h${String(Math.floor(ms % 3600e3 / 60e3)).padStart(2, '0')}`;
     $('#txt').disabled = $('#clip').disabled = $('#raio').disabled = fora; $('#env').disabled = fora || !$('#txt').value.trim();
     $('#caixa').style.opacity = fora ? .6 : 1;
+    const em = $('#envMod'); if (em) em.onclick = () => novaConversa({ telefone: atual, fixo: true });
     const s = $('#sub'), c = CONV.get(atual); if (s && c) s.innerHTML = subtitulo(c);
   }
   setInterval(atualizarJanela, 30e3);
@@ -302,7 +387,7 @@ const RAPIDAS_PADRAO = [
     const mid = midiaHtml(m), txt = m.texto && !(m.tipo !== 'text' && !m.midia_path && !m._url && !tpl && /^\[.*\]$/.test(m.texto)) ? esc(m.texto) : '';
     const el = document.createElement('div');
     el.className = `b ${out ? 'out' : 'in'} ${tpl ? 'tpl' : ''} ${m.status === 'falhou' ? 'falha' : ''} ${cont ? 'cont' : ''} ${novo ? 'novo' : ''}`; el.dataset.id = m.id;
-    el.innerHTML = `${tpl ? `<span class="tg">${IC.robo}Aviso automático · ${esc(m.template)}</span>` : ''}${out && !tpl && !cont && m.autor && m.autor !== EMAIL ? `<span class="au">${esc(String(m.autor).split('@')[0])}</span>` : ''}${mid}${txt}<span class="mt">${m.criado_em ? hm(m.criado_em) : ''}${estado(m)}</span>${m.status === 'falhou' && !tpl ? `<button class="re" type="button" data-id="${m.id}">Tentar de novo</button>` : ''}`;
+    el.innerHTML = `${tpl ? `<span class="tg">${IC.robo}${m.autor ? 'Modelo' : 'Aviso automático'} · ${esc(m.template)}</span>` : ''}${out && !tpl && !cont && m.autor && m.autor !== EMAIL ? `<span class="au">${esc(String(m.autor).split('@')[0])}</span>` : ''}${mid}${txt}<span class="mt">${m.criado_em ? hm(m.criado_em) : ''}${estado(m)}</span>${m.status === 'falhou' && !tpl ? `<button class="re" type="button" data-id="${m.id}">Tentar de novo</button>` : ''}`;
     return el;
   }
   const noFim = () => { const el = $('#ms'); return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 90; };
@@ -481,31 +566,37 @@ const RAPIDAS_PADRAO = [
 
   // ---------- configurar: respostas rápidas, colunas do CRM, etiquetas ----------
   const PALETA = ['#e96709', '#d24646', '#c8338a', '#7a54d8', '#2b6fc4', '#1fa855', '#d99a00', '#8a7f78'];
-  const ABAS = { rapidas: 'Respostas rápidas', etapas: 'Colunas do CRM', etiquetas: 'Etiquetas' };
+  const ABAS = { rapidas: 'Respostas rápidas', modelos: 'Modelos da Meta', etapas: 'Colunas do CRM', etiquetas: 'Etiquetas' };
   function configurar(aba) {
     if (typeof aba !== 'string' || !ABAS[aba]) aba = 'rapidas';
     const v = document.createElement('div'); v.className = 'veu'; document.body.appendChild(v); let ed = null;
-    const lista = () => aba === 'rapidas' ? RAP : aba === 'etapas' ? ETAPAS : ETIQ;
-    const ok = () => aba === 'rapidas' ? rapNoBanco : crmOk;
+    const lista = () => aba === 'rapidas' ? RAP : aba === 'modelos' ? MODELOS : aba === 'etapas' ? ETAPAS : ETIQ;
+    const ok = () => aba === 'rapidas' ? rapNoBanco : aba === 'modelos' ? modOk : crmOk;
     const conta = r => aba === 'etapas' ? [...CONV.values()].filter(c => etapaDe(c) === r).length + ' conversas' : [...CE.values()].filter(x => x.has(r.id)).length + ' clientes';
-    const linha = r => aba === 'rapidas' ? `<span class="at">/${esc(r.atalho)}</span><span class="tx"><b>${esc(r.titulo)}</b><small>${esc(r.texto)}</small></span>`
+    const linha = r => aba === 'modelos' ? `<span class="at">${esc(r.idioma)}</span><span class="tx"><b>${esc(r.titulo)}</b><small>${esc(r.nome)} · ${esc(r.texto)}</small></span>` : aba === 'rapidas' ? `<span class="at">/${esc(r.atalho)}</span><span class="tx"><b>${esc(r.titulo)}</b><small>${esc(r.texto)}</small></span>`
       : `<span class="at"><i class="bol-c" style="background:${cor(r.cor)}"></i></span><span class="tx"><b>${esc(r.nome)}</b><small>${aba === 'etapas' && r.padrao ? 'Etapa inicial · ' : ''}${conta(r)}</small></span>`;
-    const form = () => aba === 'rapidas'
+    const form = () => aba === 'modelos'
+      ? `<div class="jan">${IC.aviso}Copie o nome e o texto exatamente como estão aprovados no WhatsApp Manager da Meta. Use {{1}}, {{2}}… nos campos variáveis.</div>
+         <label class="campo">Nome no Hub<input id="mt" maxlength="80" placeholder="Aviso de atraso" value="${esc(ed.titulo || '')}"></label>
+         <label class="campo">Nome do modelo na Meta<input id="mn" maxlength="512" placeholder="aviso_atraso" value="${esc(ed.nome || '')}" autocapitalize="off" spellcheck="false"></label>
+         <label class="campo">Idioma<input id="mi" maxlength="5" value="${esc(ed.idioma || 'pt_BR')}"></label>
+         <label class="campo">Texto<textarea id="mx" maxlength="1024" placeholder="Olá {{1}}, tudo bem? Aqui é da FourLab…">${esc(ed.texto || '')}</textarea></label>`
+      : aba === 'rapidas'
       ? `<label class="campo">Atalho<span class="pref"><span>/</span><input id="ra" maxlength="30" placeholder="boleto" value="${esc(ed.atalho || '')}" autocapitalize="off" spellcheck="false"></span></label>
          <label class="campo">Nome<input id="rt" maxlength="80" placeholder="2ª via do boleto" value="${esc(ed.titulo || '')}"></label>
          <label class="campo">Mensagem<textarea id="rx" maxlength="4000">${esc(ed.texto || '')}</textarea></label>`
       : `<label class="campo">Nome<input id="fn" maxlength="40" placeholder="${aba === 'etapas' ? 'Em atendimento' : 'Lojista'}" value="${esc(ed.nome || '')}"></label>
          <div class="campo">Cor<div class="cores">${PALETA.map(c => `<button type="button" data-cor="${c}" class="${c === ed.cor ? 'on' : ''}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}<input type="color" id="fcor" value="${cor(ed.cor)}" aria-label="Outra cor"></div></div>
          ${aba === 'etapas' ? `<label class="chk"><input type="checkbox" id="fp" ${ed.padrao ? 'checked' : ''}>Etapa inicial (conversa nova entra nesta coluna)</label>` : ''}`;
-    const salvar = () => aba === 'rapidas'
+    const salvar = () => aba === 'modelos' ? api('modeloSalvar', { id: ed.id, titulo: $('#mt').value, nome: $('#mn').value, idioma: $('#mi').value, texto: $('#mx').value }) : aba === 'rapidas'
       ? api('rapidaSalvar', { id: ed.id, atalho: $('#ra').value, titulo: $('#rt').value, texto: $('#rx').value, ordem: ed.ordem || RAP.length + 1 })
       : api(aba === 'etapas' ? 'etapaSalvar' : 'etiquetaSalvar', { id: ed.id, nome: $('#fn').value, cor: ed.cor, padrao: aba === 'etapas' ? $('#fp').checked : undefined, ordem: ed.ordem != null ? ed.ordem : lista().length + 1 });
-    const recarregar = async () => { await (aba === 'rapidas' ? carregarRapidas() : carregarCrm()); desenharQuadro(); };
+    const recarregar = async () => { await (aba === 'rapidas' ? carregarRapidas() : aba === 'modelos' ? carregarModelos() : carregarCrm()); desenharQuadro(); };
     const pinta = () => {
-      const novo = { rapidas: 'Nova resposta', etapas: 'Nova coluna', etiquetas: 'Nova etiqueta' }[aba];
+      const novo = { rapidas: 'Nova resposta', modelos: 'Novo modelo', etapas: 'Nova coluna', etiquetas: 'Nova etiqueta' }[aba];
       v.innerHTML = `<div class="folha vidro" role="dialog" aria-label="Configurar"><div class="folha-h"><h2>Configurar</h2><button class="ico" type="button" id="fx" aria-label="Fechar">${IC.x}</button></div>
         <div class="abas" role="tablist">${Object.entries(ABAS).map(([k, n]) => `<button type="button" role="tab" data-aba="${k}" class="${k === aba ? 'on' : ''}" aria-selected="${k === aba}">${n}</button>`).join('')}</div>
-        <div class="folha-c">${!ok() ? `<div class="jan fora">${IC.aviso}Rode o SQL ${aba === 'rapidas' ? '016' : '017'} no Supabase do Hub para editar aqui.</div>` : ''}
+        <div class="folha-c">${!ok() ? `<div class="jan fora">${IC.aviso}Rode o SQL ${aba === 'rapidas' ? '016' : aba === 'modelos' ? '018' : '017'} no Supabase do Hub para editar aqui.</div>` : ''}
         ${ed ? form() + '<div class="err" id="rerr" hidden></div>'
           : lista().map((r, k) => `<div class="rl" style="animation-delay:${k * 30}ms">${linha(r)}<span class="acoes">${aba === 'etapas' ? `<button class="ico" type="button" data-up="${k}" ${k ? '' : 'disabled'} title="Mover para a esquerda" aria-label="Mover para a esquerda">${IC.cima}</button>` : ''}
             <button class="ico" type="button" data-e="${k}" aria-label="Editar">${IC.lapis}</button>${r.id ? `<button class="ico" type="button" data-d="${k}" aria-label="Excluir">${IC.lixo}</button>` : ''}</span></div>`).join('') || '<div class="vazio">Nada cadastrado ainda.</div>'}</div>
@@ -514,6 +605,7 @@ const RAPIDAS_PADRAO = [
       $('#fx').onclick = () => v.remove(); v.onclick = e => { if (e.target === v) v.remove(); };
       v.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { aba = b.dataset.aba; ed = null; pinta(); });
       if (ed) {
+        const mn = $('#mn'); if (mn) mn.oninput = e => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); };
         const ra = $('#ra'); if (ra) ra.oninput = e => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''); };
         v.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => { ed.cor = b.dataset.cor; v.querySelectorAll('[data-cor]').forEach(x => x.classList.toggle('on', x === b)); $('#fcor').value = ed.cor; });
         const fc = $('#fcor'); if (fc) fc.oninput = e => { ed.cor = e.target.value; v.querySelectorAll('[data-cor]').forEach(x => x.classList.remove('on')); };
@@ -521,16 +613,16 @@ const RAPIDAS_PADRAO = [
         $('#rs').onclick = async () => { const b = $('#rs'); b.disabled = true;
           try { await salvar(); await recarregar(); ed = null; pinta(); toast('Salvo'); }
           catch (e) { const r = $('#rerr'); r.textContent = e.message; r.hidden = false; b.disabled = false; } };
-        setTimeout(() => { const f = $('#ra') || $('#fn'); if (f) f.focus(); }, 50);
+        setTimeout(() => { const f = $('#ra') || $('#fn') || $('#mt'); if (f) f.focus(); }, 50);
       } else {
-        const n = $('#rn'); if (n) n.onclick = () => { ed = aba === 'rapidas' ? {} : { cor: PALETA[lista().length % PALETA.length] }; pinta(); };
+        const n = $('#rn'); if (n) n.onclick = () => { ed = aba === 'rapidas' || aba === 'modelos' ? {} : { cor: PALETA[lista().length % PALETA.length] }; pinta(); };
         v.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { ed = { ...lista()[+b.dataset.e] }; pinta(); });
         v.querySelectorAll('[data-up]').forEach(b => b.onclick = async () => { const k = +b.dataset.up, ids = ETAPAS.map(e => e.id); [ids[k - 1], ids[k]] = [ids[k], ids[k - 1]];
           try { await api('etapaOrdem', { ids }); await recarregar(); pinta(); } catch (e) { toast(e.message, true); } });
         v.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { const r = lista()[+b.dataset.d];
-          const msg = aba === 'rapidas' ? `Excluir a resposta /${r.atalho}?` : aba === 'etapas' ? `Excluir a coluna "${r.nome}"? As conversas dela voltam para a etapa inicial.` : `Excluir a etiqueta "${r.nome}"? Ela sai de todos os clientes.`;
+          const msg = aba === 'modelos' ? `Excluir o modelo "${r.titulo}" do Hub? (Na Meta ele continua.)` : aba === 'rapidas' ? `Excluir a resposta /${r.atalho}?` : aba === 'etapas' ? `Excluir a coluna "${r.nome}"? As conversas dela voltam para a etapa inicial.` : `Excluir a etiqueta "${r.nome}"? Ela sai de todos os clientes.`;
           if (!confirm(msg)) return;
-          try { await api(aba === 'rapidas' ? 'rapidaExcluir' : aba === 'etapas' ? 'etapaExcluir' : 'etiquetaExcluir', { id: r.id }); await recarregar(); pinta(); toast('Excluído'); } catch (e) { toast(e.message, true); } });
+          try { await api(aba === 'modelos' ? 'modeloExcluir' : aba === 'rapidas' ? 'rapidaExcluir' : aba === 'etapas' ? 'etapaExcluir' : 'etiquetaExcluir', { id: r.id }); await recarregar(); pinta(); toast('Excluído'); } catch (e) { toast(e.message, true); } });
       }
     };
     pinta();
@@ -615,6 +707,6 @@ const RAPIDAS_PADRAO = [
     });
 
   addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.veu,.luz,.pop') && atual && innerWidth <= 860) $('#volta').click(); });
-  await Promise.all([carregarConversas(), contarAguardando(), carregarRapidas(), carregarCrm()]);
+  await Promise.all([carregarConversas(), contarAguardando(), carregarRapidas(), carregarCrm(), carregarModelos()]);
   setVista(localStorage.getItem('wa-vista') === 'quadro' ? 'quadro' : 'lista');
 })();

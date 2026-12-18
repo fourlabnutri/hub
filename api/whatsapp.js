@@ -113,6 +113,40 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
+    // ---------- modelos da Meta ----------
+    if (b.acao === 'modelo') {
+      let tel = fone(b.telefone); if (tel.length === 10 || tel.length === 11) tel = '55' + tel;
+      if (tel.length < 12 || tel.length > 15) return erro(res, 400, 'Telefone inválido: use DDD + número.');
+      const mo = await db.from('modelos').select('*').eq('id', Number(b.modelo_id)).single();
+      if (mo.error || !mo.data) return erro(res, 400, 'Escolha um modelo.');
+      const n = Math.max(0, ...[...mo.data.texto.matchAll(/\{\{(\d+)\}\}/g)].map(x => +x[1]));
+      const params = (Array.isArray(b.params) ? b.params : []).slice(0, n).map(x => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 300));
+      if (params.length < n || params.some(x => !x)) return erro(res, 400, 'Preencha todos os campos do modelo.');
+      const texto = mo.data.texto.replace(/\{\{(\d+)\}\}/g, (_, i) => params[+i - 1] || '');
+      const r = await db.from('mensagens').insert({ telefone: tel, direcao: 'saida', tipo: 'template', template: mo.data.nome, template_idioma: mo.data.idioma, template_params: params, texto, status: 'pendente', autor: eu.email }).select('*').single();
+      if (r.error) return erro(res, 500, falta(r.error));
+      const nome = String(b.nome || '').trim().slice(0, 80);
+      if (nome) await db.from('conversas').update({ nome }).eq('telefone', tel).is('nome', null);
+      await db.rpc('marcar_atendido', { p_telefone: tel, p_atendido: true, p_atendente: eu.email });
+      return res.status(200).json({ mensagem: r.data, telefone: tel });
+    }
+    if (b.acao === 'modeloSalvar') {
+      const nome = String(b.nome || '').trim(), titulo = String(b.titulo || '').trim().slice(0, 80), idioma = String(b.idioma || 'pt_BR').trim(), texto = String(b.texto || '').trim(), id = Number(b.id) || null;
+      if (!/^[a-z0-9_]{1,512}$/.test(nome)) return erro(res, 400, 'Nome do modelo: igual ao da Meta, só minúsculas, números e _.');
+      if (!/^[a-z]{2}(_[A-Z]{2})?$/.test(idioma)) return erro(res, 400, 'Idioma inválido (ex.: pt_BR).');
+      if (!titulo) return erro(res, 400, 'Dê um nome para aparecer no Hub.');
+      if (!texto || texto.length > 1024) return erro(res, 400, 'O texto deve ter de 1 a 1024 caracteres.');
+      const linha = { nome, titulo, idioma, texto, atualizado_por: eu.email, atualizado_em: new Date().toISOString() };
+      const r = id ? await db.from('modelos').update(linha).eq('id', id).select('*').single() : await db.from('modelos').insert(linha).select('*').single();
+      if (r.error) return erro(res, 400, /duplicate|unique/i.test(r.error.message) ? 'Já existe um modelo com esse nome.' : falta(r.error));
+      return res.status(200).json({ item: r.data });
+    }
+    if (b.acao === 'modeloExcluir') {
+      const r = await db.from('modelos').delete().eq('id', Number(b.id));
+      if (r.error) return erro(res, 500, falta(r.error));
+      return res.status(200).json({ ok: true });
+    }
+
     if (b.acao === 'responder') {
       const tel = fone(b.telefone), texto = String(b.texto || '').trim();
       let m = null;
