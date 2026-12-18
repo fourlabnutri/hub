@@ -277,11 +277,13 @@
     $$('[data-r],[data-it],.tit', f).forEach(x => { const k = x.dataset.r || x.dataset.it || 'tit'; if (k in guarda) x.value = guarda[k]; if (foco && foco[0] === k) { x.focus({ preventScroll: true }); try { x.setSelectionRange(foco[1], foco[2]); } catch (e) {} } });
     crescer($('.tit', f)); $('.folha-c', f).scrollTop = rol;
   }
+  // mostra a mudança na hora; se a gravação falhar, grava() recarrega e volta ao que está salvo
+  function ja(muda) { muda(); ++pedido; const c = Q.cartoes.find(x => x.id === K.cartao.id); if (c) { c.concluido = K.cartao.concluido; c.etiquetas = K.cartao.etiquetas; c.membros = K.cartao.membros; } desenhar(); pintaCartao(); }
   const limpaCampo = k => { const x = $(`[data-r="${k}"]`, VC); if (x) x.value = x.defaultValue; };
   async function cliqueCartao(e) {
     const b = e.target.closest('button'); if (!b || !K) return; const d = b.dataset, id = K.cartao.id, c = K.cartao, v = k => $(`[data-r="${k}"]`, VC).value.trim();
     if (d.k === 'fecha') return tentaFechar();
-    if (d.k === 'feito') return grava('cartaoSalvar', { id, concluido: !c.concluido });
+    if (d.k === 'feito') return ja(() => { c.concluido = !c.concluido; }) || grava('cartaoSalvar', { id, concluido: c.concluido });
     if (d.k === 'desc') { editDesc = true; pintaCartao(); return $('[data-r="desc"]', VC).focus(); }
     if (d.k === 'descX') { limpaCampo('desc'); editDesc = false; return pintaCartao(); }
     if (d.k === 'descOk') { b.disabled = true; try { const r = await api('cartaoSalvar', { id, descricao: v('desc') }); if (!K) return; K.cartao = r.cartao; limpaCampo('desc'); editDesc = false; pintaCartao(); await atualizar(); } catch (x) { b.disabled = false; toast(x.message, true); } return; }
@@ -292,7 +294,7 @@
     if (d.k === 'link') { try { await navigator.clipboard.writeText(location.href); toast('Link copiado'); } catch (x) { prompt('Copie o link', location.href); } return; }
     if (d.k === 'outro') return outroQuadro(c);
     if (d.k === 'arq') { if (c.arquivado) return grava('cartaoSalvar', { id, arquivado: false }, 'Cartão restaurado'); if (sujo() && !confirm('Há texto que não foi salvo. Arquivar mesmo assim?')) return; try { await api('cartaoSalvar', { id, arquivado: true }); fecharCartao(); toast('Cartão arquivado'); await atualizar(); } catch (x) { toast(x.message, true); } return; }
-    if (d.m || d.e) { const campo = d.m ? 'membros' : 'etiquetas', val = d.m || d.e; return grava('cartaoMarcar', { id, campo, valor: val, on: !c[campo].includes(val) }); }
+    if (d.m || d.e) { const campo = d.m ? 'membros' : 'etiquetas', val = d.m || d.e, on = !c[campo].includes(val); ja(() => { c[campo] = on ? [...c[campo], val] : c[campo].filter(x => x !== val); }); return grava('cartaoMarcar', { id, campo, valor: val, on }); }
     if (d.cp) return grava('cartaoSalvar', { id, capa: c.capa === d.cp ? null : d.cp });
     if (d.ac) return grava('cartaoSalvar', { id, capa: c.capa === d.ac ? null : d.ac });
     if (d.kx) { if (confirm('Excluir este checklist e os itens?')) grava('checklistExcluir', { id: d.kx }); return; }
@@ -305,7 +307,7 @@
     const t = e.target, id = K && K.cartao.id; if (!id) return;
     if (t.dataset.s === 'lista') grava('cartaoMover', { id, lista_id: t.value }, 'Cartão movido');
     else if (t.dataset.s) grava('cartaoSalvar', { id, [t.dataset.s]: t.value || null });
-    else if (t.dataset.if) { t.closest('.it').classList.toggle('fe', t.checked); grava('itemSalvar', { id: t.dataset.if, feito: t.checked }); }
+    else if (t.dataset.if) { ja(() => { K.checklists.forEach(k => k.itens.forEach(i => { if (i.id === t.dataset.if) i.feito = t.checked; })); }); grava('itemSalvar', { id: t.dataset.if, feito: t.checked }); }
     else if (t.dataset.it) { const n = t.value.trim(); if (!n) { t.value = t.defaultValue; return; } t.defaultValue = t.value = n; grava('itemSalvar', { id: t.dataset.it, texto: n }); }
     else if (t.matches('.tit')) { const n = t.value.replace(/\s+/g, ' ').trim(); if (!n) { t.value = t.defaultValue; return; } t.defaultValue = t.value = n; grava('cartaoSalvar', { id, titulo: n }); }
   }

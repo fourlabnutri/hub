@@ -32,11 +32,13 @@ export async function quem(req) {
   const token = (req.headers.authorization || '').replace(/^Bearer /i, '');
   if (!token) return null;
   const h = { apikey: process.env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` };
-  const u = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, { headers: h });
-  if (!u.ok) return null;
+  // o id lido do token só adianta a busca do perfil em paralelo; quem vale é o usuário confirmado pelo Auth
+  let sub = ''; try { sub = JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).sub || ''; } catch (e) { return null; }
+  const [u, p] = await Promise.all([fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, { headers: h }), fetch(`${process.env.SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(sub)}&select=*`, { headers: h })]);
+  if (!u.ok || !p.ok) return null;
   const user = await u.json();
-  const p = await fetch(`${process.env.SUPABASE_URL}/rest/v1/profiles?id=eq.${user.id}&select=*`, { headers: h });
   const perfil = (await p.json())[0];
+  if (perfil && perfil.id !== user.id) return null;
   if (!perfil || !perfil.ativo) return null;
   const { cargo, paginas } = await paginasDe(perfil);
   if (!paginas.length) return null;
