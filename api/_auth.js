@@ -2,14 +2,14 @@
 // perfil -> módulos que pode abrir (o arquivo build.py define os nomes/ordem na tela)
 const GESTAO = ['gestao-home', 'gestao-briefing', 'gestao-ciclo', 'gestao-sugestoes', 'gestao-acompanhamento', 'gestao-blog', 'gestao-biblioteca', 'gestao-ia',
   'gestao-atletas', 'gestao-crm', 'gestao-vendas', 'gestao-avisos', 'gestao-produtos', 'gestao-programa-creators'];
-const MARKETING = ['loja', 'vendas', 'campanhas', 'canais', 'app-atletas', ...GESTAO];
+const MARKETING = ['loja', 'vendas', 'campanhas', 'canais', 'quadros', 'app-atletas', ...GESTAO];
 export const ACESSO = {
   diretoria: ['receber', 'comercial', 'pagar', 'producao', 'frete', 'rnc', 'rnc-pedidos', 'rnc-consulta', 'rnc-codigos', 'sol-manutencao', 'sol-materiais', 'sol-registros', 'sol-catalogo', 'atrasos', 'gv-demanda', 'gv-plano', 'gv-compras', 'gv-producao', 'bioflora', 'reg-balanca', 'reg-camara', 'reg-iscas', 'rnc-producao', 'rnc-cq', 'rnc-estudos', 'whatsapp', ...MARKETING],
   comercial: ['receber', 'comercial'],
   marketing: MARKETING,
 };
 
-export const TODAS = ['receber', 'comercial', 'pagar', 'producao', 'loja', 'vendas', 'campanhas', 'canais', 'app-atletas', ...GESTAO, 'frete', 'rnc', 'rnc-pedidos', 'rnc-consulta', 'rnc-codigos', 'sol-manutencao', 'sol-materiais', 'sol-registros', 'sol-catalogo', 'atrasos', 'gv-demanda', 'gv-plano', 'gv-compras', 'gv-producao', 'bioflora', 'reg-balanca', 'reg-camara', 'reg-iscas', 'rnc-producao', 'rnc-cq', 'rnc-estudos', 'whatsapp', 'usuarios'];
+export const TODAS = ['receber', 'comercial', 'pagar', 'producao', 'loja', 'vendas', 'campanhas', 'canais', 'quadros', 'app-atletas', ...GESTAO, 'frete', 'rnc', 'rnc-pedidos', 'rnc-consulta', 'rnc-codigos', 'sol-manutencao', 'sol-materiais', 'sol-registros', 'sol-catalogo', 'atrasos', 'gv-demanda', 'gv-plano', 'gv-compras', 'gv-producao', 'bioflora', 'reg-balanca', 'reg-camara', 'reg-iscas', 'rnc-producao', 'rnc-cq', 'rnc-estudos', 'whatsapp', 'usuarios'];
 
 // cargo (tabela cargos, editável na tela Usuários) + acessos extras da pessoa. Sem a chave service ou sem a tabela, cai no ACESSO fixo acima.
 async function paginasDe(perfil) {

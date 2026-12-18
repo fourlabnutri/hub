@@ -2,6 +2,7 @@
 // com a chave secreta (ATLETAS_SERVICE_KEY), que só existe no Vercel. Só perfis com acesso à gestão passam.
 import { createClient } from '@supabase/supabase-js';
 import { quem } from './_auth.js';
+import quadros from './_quadros.js';
 
 const TABELAS = new Set(['athletes', 'cycles', 'entries', 'products', 'teams', 'roteiro_exemplos', 'roteiro_biblioteca', 'crm_cards',
   'blog_textos', 'avisos', 'vendas_mensais', 'comissao_pagamentos', 'ia_contexto',
@@ -32,6 +33,7 @@ export async function executar(calls, base) {
 }
 
 export default async function handler(req, res) {
+  if (req.query && req.query.m === 'quadros') return quadros(req, res);   // Quadros: rota própria dentro desta função (limite de 12 do Vercel)
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'POST') return res.status(405).json({ erro: 'método inválido' });
   try {
