@@ -205,7 +205,7 @@ const RAPIDAS_PADRAO = [
   let piscando = null;
   function mostrarContador() {
     $('#nAg').textContent = nAg; $('#nAg').hidden = !nAg;
-    if (!piscando) document.title = (nAg ? `(${nAg}) ` : '') + 'WhatsApp · FourLab';
+    if (!piscando) document.title = (nAg ? `(${nAg}) ` : '') + 'WPP • Logística e Pagamento · FourLab';
     const a = document.querySelector('.nav-btn[href="whatsapp.html"] .label');
     if (a) { let s = a.querySelector('.ag'); if (!s) { s = document.createElement('span'); s.className = 'ag'; s.style.marginLeft = '6px'; a.appendChild(s); } s.textContent = nAg; s.hidden = !nAg; }
   }
@@ -662,7 +662,7 @@ const RAPIDAS_PADRAO = [
   }
   function avisar(c) {
     bip(); if (!document.hidden || piscando) return; let alt = false;
-    piscando = setInterval(() => { alt = !alt; document.title = alt ? `💬 ${nomeDe(c || {})}` : (nAg ? `(${nAg}) ` : '') + 'WhatsApp · FourLab'; }, 1000);
+    piscando = setInterval(() => { alt = !alt; document.title = alt ? `💬 ${nomeDe(c || {})}` : (nAg ? `(${nAg}) ` : '') + 'WPP • Logística e Pagamento · FourLab'; }, 1000);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearInterval(piscando); piscando = null; mostrarContador(); if (atual) marcarLida(atual); } });
   const mostrarSom = () => { $('#som').innerHTML = som ? IC.som : IC.mudo; $('#som').title = som ? 'Som ligado' : 'Som desligado'; $('#som').setAttribute('aria-label', $('#som').title); $('#som').classList.toggle('on', !som); };
