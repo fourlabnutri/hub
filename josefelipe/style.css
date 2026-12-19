@@ -76,8 +76,8 @@ html[data-theme=original] .offers{background:#111}
 .timeline-meter i{display:block;width:100%;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left}
 .business .text-link{margin-top:16px;font-size:14px}
 .business.dreamz{background:#e5e2da}
-.business.fourlab{background:#171717;color:var(--light)}
-.business.fourlab .tag{color:var(--soft)}
+
+
 .book{background:radial-gradient(ellipse at 15% 72%,#79552255,transparent 55%),#111}
 .course{background:radial-gradient(ellipse at 92% 44%,#59491950,transparent 57%),#111}
 html[data-theme=original] .book,html[data-theme=original] .course{background:#111}
@@ -116,14 +116,14 @@ html[data-theme=original] .book,html[data-theme=original] .course{background:#11
  .theme-switch button{padding:5px 9px}
 }
 @media(prefers-reduced-motion:reduce){.reveal,.chapter-copy{opacity:1;transform:none}.chapter-photo{opacity:1}.solar-atmosphere i{animation:none}}
-.business.fourlab .text-link{color:var(--light)}
+
 /* Make the alternate palette stable immediately when switching. */
 html[data-theme=original] .primary{background:var(--gold)}
 /* Very narrow and intermediate screens retain readable text and no horizontal overflow. */
 @media(max-width:380px){.hero h1{font-size:clamp(2.55rem,12vw,3.2rem)}.theme-switch button{padding-inline:7px}.hero .h1-small{font-size:.53em}}
 @media(min-width:621px) and (max-width:1100px){.hero h1{font-size:clamp(3rem,6.25vw,6rem)}}
 @media(max-width:900px){.chapter-inner{margin:auto auto 0}.chapter[data-year="2014"] .chapter-photo{object-position:85% 50%}}
-.chapter[data-year="2025"] .chapter-photo{object-position:55% center}
+
 
 /* Presentation refinement: neutral graphite, subtle grain and discrete moving traces. */
 .solar-atmosphere{background:linear-gradient(135deg,#101010 3%,#171717 54%,#252729 100%);overflow:hidden}
@@ -161,9 +161,9 @@ html[data-theme=original] .primary{background:var(--gold)}
 .scroll-highlight{display:inline;background-image:linear-gradient(var(--accent),var(--accent));background-size:0% 88%;background-position:left 85%;background-repeat:no-repeat;box-decoration-break:clone;-webkit-box-decoration-break:clone;transition:background-size 1s cubic-bezier(.25,.7,.2,1);padding-inline:3px}
 .scroll-highlight.painted{background-size:100% 88%}
 .scroll-highlight::after{display:none}
-.chapter[data-year="2025"]{background:#181818}
-.chapter[data-year="2025"] .chapter-photo{object-position:50% 38%}
-@media(min-width:901px){.chapter[data-year="2026"] .chapter-photo{object-position:50% 73%}.chapter[data-year="2025"] .chapter-photo{object-fit:cover;object-position:50% 42%}}
+
+
+@media(min-width:901px){.chapter[data-year="2026"] .chapter-photo{object-position:50% 73%}}
 .business-grid{gap:22px}
 .business{background:#fff}
 .business>div:not(.brand-visual){padding:22px}
@@ -171,7 +171,7 @@ html[data-theme=original] .primary{background:var(--gold)}
 .business .brand-visual img{width:85px;height:85px;object-fit:contain;aspect-ratio:1}
 .brand-visual span{font:600 clamp(23px,2.3vw,31px)/1 var(--head);letter-spacing:-.035em}
 .business .dreamz-photo{object-fit:contain;background:#e7dfea}
-.business.fourlab>img{object-position:50% 35%}
+
 .book{background:#111}
 .book-image{background:linear-gradient(150deg,#2b2b2b,#181818);overflow:hidden;position:relative;flex-direction:column;align-items:center;padding:clamp(36px,5vw,75px);min-height:450px;border:1px solid #ffffff20}
 .book-image:before{content:"";position:absolute;inset:0;background:url('assets/grain.png');mix-blend-mode:screen;opacity:.06}
@@ -220,7 +220,7 @@ html[data-theme=original] .primary{background:var(--gold)}
  .speaker-video-note a{display:block;margin-top:8px}
  .book-image{min-height:0;padding:36px 25px}
  .book-art img{max-height:385px}
- .chapter[data-year="2025"] .chapter-photo{object-position:50% 34%}
+ 
  .themes-list details{padding:20px 0}
  .social-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:12px;gap:12px}
  .social-card{flex:0 0 76%;min-height:305px;scroll-snap-align:start}
@@ -235,3 +235,19 @@ html[data-theme=original] .primary{background:var(--gold)}
 .offer:not(.active):hover{background:#ffffff0d;color:var(--light);padding-left:0}
 .course-grid .course-video-note{grid-column:2;margin-top:-40px;color:#d3d3d3;font-size:14px}
 @media(max-width:620px){.course-grid .course-video-note{grid-column:auto;margin-top:-15px}}
+/* 2026: no desktop a foto fica à direita para o José Felipe aparecer ao lado do texto, e não atrás dele. */
+@media(min-width:901px){
+ .chapter[data-year="2026"]{background:#0c0c0c}
+ .chapter[data-year="2026"] .chapter-photo{left:50%;right:auto;width:62%;object-position:50% 88%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%);mask-image:linear-gradient(90deg,transparent,#000 22%)}
+}
+/* 2026 no celular/tablet: foto no topo e mais próxima, para o rosto ficar acima do cartão. */
+@media(max-width:900px){
+ .chapter[data-year="2026"]{background:#0c0c0c}
+ .chapter[data-year="2026"] .chapter-photo{inset:0 auto auto -5%;width:150%;height:66%;object-position:50% 100%;-webkit-mask-image:linear-gradient(0deg,transparent,#000 25%);mask-image:linear-gradient(0deg,transparent,#000 25%)}
+}
+/* Identidade original: sem halos amarelos no hover (do pacote Identidade Original V3). */
+html[data-theme=original] .btn:hover{box-shadow:0 8px 30px #c8a66b28}
+html[data-theme=original] .media-play:hover{box-shadow:0 0 0 12px #c8a66b33}
+@media(min-width:621px) and (max-width:900px){ .chapter[data-year="2026"] .chapter-photo{left:0;width:100%} }
+/* tablet: a proporção fixa com altura mínima alargava os cards além da tela. */
+@media(min-width:621px) and (max-width:960px){ .social-card{aspect-ratio:auto} }

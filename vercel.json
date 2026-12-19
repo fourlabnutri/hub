@@ -1,5 +1,8 @@
 {
   "regions": ["pdx1"],
+  "rewrites": [
+    { "source": "/josefelipe/original", "destination": "/josefelipe/index.html" }
+  ],
   "functions": {
     "api/report.js": {
       "maxDuration": 30
