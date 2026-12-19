@@ -83,39 +83,33 @@ let canId=$('[data-video]').dataset.video;const canPlayer=$('#can-player'),canPl
 $$('[data-video]').forEach(b=>b.addEventListener('click',()=>{canId=b.dataset.video;$$('[data-video]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));canPlayer.replaceChildren();canPlayer.hidden=true;canPlay.hidden=false;const t=b.textContent.trim();$('#can-photo').src=b.querySelector('img').src;$('#can-title').textContent=t;$('#can-desc').textContent=b.dataset.desc;canPlay.setAttribute('aria-label','Assistir: '+t)}));
 canPlay.addEventListener('click',()=>{canPlay.hidden=true;embedPlayer(canPlayer,'https://www.youtube-nocookie.com/embed/'+canId+'?autoplay=1&rel=0',$('#can-title').textContent)});
 
-// Rolagem por temas. No computador, cada gesto leva à próxima tela; telas mais altas que a janela rolam por dentro antes de passar.
-// No celular quem faz isso é o scroll-snap do CSS.
+// A rolagem do site é livre. Só a trajetória prende: cada gesto passa um capítulo, e nas pontas a página segue.
 (()=>{
- const desk=matchMedia('(min-width: 901px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
- const root=document.documentElement;let moving=false,goal=null,raf=0,lastT=0,lastD=0,hold=false,acc=0,jumpAt=0,idle=0;
+ const root=document.documentElement;let moving=false,raf=0,lastT=0,lastD=0,wait=false,leaving=0,prev=scrollY,jumpAt=0,quiet=0,idle=0,skip=0;
  const set=y=>scrollTo({top:y,behavior:'instant'});
- function pages(){
-  const head=$('.header').offsetHeight,vh=innerHeight,max=root.scrollHeight-vh,out=[],top=e=>e.getBoundingClientRect().top+scrollY;
-  $$('[data-page]').forEach(e=>{const s=e.classList.contains('hero')?0:Math.round(top(e)-head);out.push({s,e:(x=>x-s<26?s:x)(Math.round(top(e)+e.offsetHeight-vh))});
-   if(e.parentElement===stage.parentElement&&horizontal.matches){out[out.length-1].e=s;const a=top(stage)-head,d=stage.offsetHeight-pin.offsetHeight;chapters.forEach((c,i)=>{const y=Math.round(a+d*i/(chapters.length-1));out.push({s:y,e:y})})}});
-  const l=out[out.length-1];l.e=Math.max(l.s,max);return out.map(p=>({s:Math.min(p.s,max),e:Math.min(p.e,max)})).filter((p,i,a)=>!i||p.s-a[i-1].s>3);
- }
- const at=(P,y)=>{let i=0;P.forEach((p,k)=>{if(p.s<=y+3)i=k});return i};
- function go(y){cancelAnimationFrame(raf);goal=null;const a=scrollY,d=y-a,t0=performance.now(),ms=Math.min(900,Math.max(480,Math.abs(d)*.95));if(Math.abs(d)<2)return;moving=true;jumpAt=t0;
-  const f=t=>{const k=Math.min(1,(t-t0)/ms),q=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;set(a+d*q);if(k<1)raf=requestAnimationFrame(f);else{moving=false;hold=true;acc=0}};raf=requestAnimationFrame(f)}
- function inner(y){goal=y;if(raf&&moving)return;cancelAnimationFrame(raf);const f=()=>{if(goal===null)return;const d=goal-scrollY;if(Math.abs(d)<1.2){set(goal);goal=null;return}set(scrollY+d*.28);raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
- function step(dir,size){const P=pages(),y=goal??scrollY,i=at(P,y),p=P[i];
-  if(dir>0){if(p.e-y>3)return inner(Math.min(p.e,y+size));if(P[i+1])go(P[i+1].s)}
-  else{if(y>p.e+3)return go(p.e);if(y-p.s>3)return inner(Math.max(p.s,y-size));if(P[i-1])go(P[i-1].e)}}
- const busy=()=>!desk.matches||document.querySelector('dialog[open]');
- addEventListener('wheel',e=>{if(busy()||e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;if(e.target.closest('textarea,select'))return;e.preventDefault();
-  const d=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?innerHeight:1);if(!d)return;const t=performance.now();
-  const fresh=t-lastT>130||Math.sign(d)!==Math.sign(lastD)||(t-jumpAt>850&&Math.abs(d)>Math.abs(lastD)*1.5+6);lastT=t;lastD=d;
-  if(moving)return;if(hold){if(!fresh)return;hold=false;acc=0}
-  const P=pages(),y=goal??scrollY,p=P[at(P,y)],room=d>0?p.e-y:(y>p.e+3?0:y-p.s);
-  if(room>3){step(Math.sign(d),Math.abs(d));if(Math.abs(d)>=room)hold=true;return}
-  acc+=d;if(Math.abs(acc)>=24){acc=0;step(Math.sign(d),0)}
- },{passive:false});
- addEventListener('keydown',e=>{if(busy()||e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||e.target.closest('input,textarea,select,video,[role=tablist]'))return;const k=e.key,space=k===' '&&!e.target.closest('button,a,summary');
-  const dir=k==='ArrowDown'||k==='PageDown'||(space&&!e.shiftKey)?1:k==='ArrowUp'||k==='PageUp'||(space&&e.shiftKey)?-1:0;if(!dir)return;e.preventDefault();if(!moving)step(dir,k.startsWith('Arrow')?120:innerHeight*.8)});
- // links internos usam o mesmo movimento
- document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||!desk.matches||e.metaKey||e.ctrlKey)return;const id=a.getAttribute('href').slice(1),el=id?document.getElementById(id):null;if(id&&!el)return;e.preventDefault();
-  go(el?Math.min(root.scrollHeight-innerHeight,Math.max(0,Math.round(el.getBoundingClientRect().top+scrollY-$('.header').offsetHeight))):0);history.pushState(null,'',id?'#'+id:location.pathname);if(el){el.tabIndex=-1;el.focus({preventScroll:true})}});
- // barra de rolagem ou link: se parar entre duas telas, encaixa na mais próxima
- addEventListener('scroll',()=>{clearTimeout(idle);if(busy()||moving||goal!==null)return;idle=setTimeout(()=>{if(busy()||moving||goal!==null)return;const P=pages(),y=scrollY;if(P.some(p=>y>=p.s-3&&y<=p.e+3))return;let b=P[0].s;P.forEach(p=>[p.s,p.e].forEach(v=>{if(Math.abs(v-y)<Math.abs(b-y))b=v}));go(b)},260)},{passive:true});
+ const zone=()=>{const a=Math.round(stage.getBoundingClientRect().top+scrollY-$('.header').offsetHeight),d=stage.offsetHeight-pin.offsetHeight;return{a,b:a+d,step:d/(chapters.length-1)}};
+ const off=()=>!horizontal.matches||document.querySelector('dialog[open]');
+ const lock=on=>{if(on===root.classList.contains('journey-lock'))return;const bar=innerWidth-root.clientWidth;root.classList.toggle('journey-lock',on);root.style.paddingRight=on&&bar?bar+'px':''};
+ function go(y){cancelAnimationFrame(raf);const a=scrollY,d=y-a;if(Math.abs(d)<2)return;const t0=performance.now(),ms=750;moving=true;jumpAt=t0;
+  const f=t=>{const k=Math.min(1,Math.max(0,(t-t0)/ms)),q=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;set(a+d*q);if(k<1)raf=requestAnimationFrame(f);else moving=false};raf=requestAnimationFrame(f)}
+ const rest=()=>{clearTimeout(quiet);quiet=setTimeout(()=>{if(moving)return rest();wait=false;leaving=0;lock(false)},150)};
+ const grab=y=>{set(y);prev=y;wait=true;lock(true);rest()};
+ addEventListener('wheel',e=>{if(off()||e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)||!e.deltaY)return;
+  const d=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?innerHeight:1),s=Math.sign(d),t=performance.now(),z=zone(),y=scrollY;
+  const fresh=t-lastT>150||s!==Math.sign(lastD)||(t-jumpAt>800&&Math.abs(d)>Math.abs(lastD)*1.5+6);lastT=t;lastD=d;rest();
+  const stop=()=>{if(e.cancelable)e.preventDefault()};
+  if(moving)return stop();
+  if(leaving===s)return;leaving=0;
+  if(y<z.a-2){if(s>0&&y+d>=z.a){stop();grab(z.a)}return}
+  if(y>z.b+2){if(s<0&&y+d<=z.b){stop();grab(z.b)}return}
+  if(wait&&!fresh)return stop();
+  const i=(y-z.a)/z.step,n=s>0?Math.floor(i+.02)+1:Math.ceil(i-.02)-1;
+  if(n<0||n>=chapters.length){wait=false;leaving=s;lock(false);return}
+  stop();wait=true;lock(true);go(Math.round(z.a+z.step*n))},{passive:false});
+ addEventListener('scroll',()=>{const y=scrollY,p=prev;prev=y;if(off()||moving)return;const t=performance.now();
+  if(!leaving&&!wait&&t-lastT<200&&t>skip){const z=zone();if(p<z.a&&y>z.a)return grab(z.a);if(p>z.b&&y<z.b)return grab(z.b)}
+  clearTimeout(idle);idle=setTimeout(()=>{if(off()||moving||wait)return;const z=zone(),v=scrollY;if(v<=z.a+2||v>=z.b-2)return;go(Math.round(z.a+z.step*Math.round((v-z.a)/z.step)))},220)},{passive:true});
+ document.addEventListener('click',e=>{if(e.target.closest('a[href^="#"]')){skip=performance.now()+1800;lock(false)}});
+ addEventListener('keydown',e=>{if(off()||e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||e.target.closest('input,textarea,select,video,button,a,summary,[role=tablist]'))return;const k=e.key,s=k==='ArrowDown'||k==='PageDown'||(k===' '&&!e.shiftKey)?1:k==='ArrowUp'||k==='PageUp'||(k===' '&&e.shiftKey)?-1:0;if(!s)return;
+  const z=zone(),y=scrollY;if(y<z.a-2||y>z.b+2)return;const n=Math.round((y-z.a)/z.step)+s;if(n<0||n>=chapters.length)return;e.preventDefault();if(!moving)go(Math.round(z.a+z.step*n))});
 })();
