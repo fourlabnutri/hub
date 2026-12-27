@@ -1,4 +1,4 @@
-// Caixa de entrada do WhatsApp (schema "whatsapp" do Supabase do Hub). Ver docs/whatsapp-hub.md.
+// Caixa de entrada do WhatsApp (schema "whatsapp_hub" do Supabase do Hub). Ver docs/whatsapp-hub.md.
 // Leitura e tempo real: direto no Supabase com a sessão do usuário (só SELECT). Escrita e arquivos: /api/whatsapp (chave service no servidor).
 
 // Usadas só se a tabela whatsapp.respostas_rapidas ainda não existir (SQL 016). Com a tabela, edite pela tela (botão ⚡).
@@ -15,7 +15,7 @@ const RAPIDAS_PADRAO = [
   if (typeof GESTAO !== 'undefined' && !sessao) return;
   const EMAIL = sessao && sessao.user ? sessao.user.email : '';
   const hub = window.supabase.createClient(HUB_CONFIG.SUPABASE_URL, HUB_CONFIG.SUPABASE_ANON_KEY);
-  const db = hub.schema('whatsapp');
+  const db = hub.schema('whatsapp_hub');
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const token = async () => (await hub.auth.getSession()).data.session.access_token;
@@ -23,7 +23,7 @@ const RAPIDAS_PADRAO = [
     const r = await fetch('/api/whatsapp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await token() }, body: JSON.stringify({ acao, ...corpo }) });
     const j = await r.json().catch(() => ({ erro: 'resposta inválida' })); if (!r.ok) throw new Error(j.erro || 'erro ' + r.status); return j;
   }
-  const falhaDb = e => /schema|whatsapp/i.test(e.message || '') ? 'O schema "whatsapp" não está liberado na API do Supabase (Project Settings › API › Exposed schemas).' : (e.message || 'Falha ao ler o banco.');
+  const falhaDb = e => /schema|whatsapp/i.test(e.message || '') ? 'O schema "whatsapp_hub" não está liberado na API do Supabase (Project Settings › API › Exposed schemas).' : (e.message || 'Falha ao ler o banco.');
 
   // ---------- ícones ----------
   const sv = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -693,9 +693,9 @@ const RAPIDAS_PADRAO = [
   }
   let caiu = false;
   hub.channel('whatsapp-hub')
-    .on('postgres_changes', { event: '*', schema: 'whatsapp', table: 'conversas' }, onConversa)
-    .on('postgres_changes', { event: '*', schema: 'whatsapp', table: 'mensagens' }, onMensagem)
-    .on('postgres_changes', { event: '*', schema: 'whatsapp', table: 'conversa_etiquetas' }, p => {
+    .on('postgres_changes', { event: '*', schema: 'whatsapp_hub', table: 'conversas' }, onConversa)
+    .on('postgres_changes', { event: '*', schema: 'whatsapp_hub', table: 'mensagens' }, onMensagem)
+    .on('postgres_changes', { event: '*', schema: 'whatsapp_hub', table: 'conversa_etiquetas' }, p => {
       const x = p.eventType === 'DELETE' ? p.old : p.new; if (!x || !x.telefone) return;
       const s = CE.get(x.telefone) || new Set(); CE.set(x.telefone, s);
       p.eventType === 'DELETE' ? s.delete(x.etiqueta_id) : s.add(x.etiqueta_id);

@@ -1,4 +1,4 @@
-// Caixa de entrada do WhatsApp: escritas do Hub no schema "whatsapp" do Supabase do Hub (tabelas criadas pelo SQL hub_whatsapp.sql).
+// Caixa de entrada do WhatsApp: escritas do Hub no schema "whatsapp_hub" do Supabase do Hub (tabelas criadas pelo SQL hub_whatsapp_hub.sql).
 // O navegador só LÊ (sessão do usuário + realtime). Responder, tentar de novo, marcar lida e marcar atendido passam por aqui, com a chave service.
 // O envio de fato é do n8n: um webhook do banco pega a linha "pendente" e atualiza wamid/status.
 // Acesso: página "whatsapp" do hub. Não registrar telefones nem textos de clientes em log.
@@ -22,9 +22,9 @@ export default async function handler(req, res) {
     const eu = await quem(req);
     if (!eu || !eu.paginas.includes('whatsapp')) return erro(res, eu ? 403 : 401, eu ? 'sem acesso' : 'não autenticado');
     if (!process.env.SUPABASE_SERVICE_KEY) return erro(res, 500, 'Falta SUPABASE_SERVICE_KEY no Vercel.');
-    const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } }).schema('whatsapp');
+    const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } }).schema('whatsapp_hub');
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-    const falta = e => /schema|whatsapp|Invalid schema/i.test(e.message || '') ? 'O schema "whatsapp" não está liberado na API do Supabase (Project Settings › API › Exposed schemas).' : 'Falha no banco.';
+    const falta = e => /schema|whatsapp|Invalid schema/i.test(e.message || '') ? 'O schema "whatsapp_hub" não está liberado na API do Supabase (Project Settings › API › Exposed schemas).' : 'Falha no banco.';
     const atendido = tel => db.rpc('marcar_atendido', { p_telefone: tel, p_atendido: true, p_atendente: eu.email });
     const store = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } }).storage.from(BUCKET);
     const inserir = async (tel, texto, m) => {

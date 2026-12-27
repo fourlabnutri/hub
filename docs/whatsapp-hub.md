@@ -3,7 +3,7 @@
 Página `whatsapp.html` (área Atendimento). Ela é a caixa de entrada para as respostas dos clientes aos avisos automáticos de atraso e de boleto.
 
 ## Fluxo
-1. O cliente responde e o n8n grava a mensagem em `whatsapp.mensagens` (`direcao='entrada'`), atualizando `whatsapp.conversas`.
+1. O cliente responde e o n8n grava a mensagem em `whatsapp_hub.mensagens` (`direcao='entrada'`), atualizando `whatsapp_hub.conversas`.
 2. A tela lê as duas tabelas com a sessão do usuário (só SELECT) e escuta o Supabase Realtime (um canal, as duas tabelas).
 3. Para responder, a tela chama `POST /api/whatsapp` com `{acao:'responder', telefone, texto}`. A rota valida o login e a página `whatsapp`, a janela de 24h e o texto (até 4000 caracteres). Ela insere a linha `saida/pendente/text`, com `autor` = e-mail do usuário, e chama `marcar_atendido`.
 4. Um webhook do banco chama o n8n, que envia pela Meta e atualiza `wamid` e `status` (enviada → entregue → lida, ou falhou com `erro`). A tela vê a mudança pelo realtime.
@@ -36,14 +36,14 @@ Na conversa, digite `/` e o atalho (ex.: `/boleto`); ↑ ↓ escolhem, Enter ou 
 
 ## Configuração no Supabase do Hub
 - Project Settings › API › Exposed schemas: incluir `whatsapp`.
-- RLS com SELECT para `authenticated` nas duas tabelas, e as duas na publicação `supabase_realtime`. Isso já foi feito pelo `hub_whatsapp.sql`.
+- RLS com SELECT para `authenticated` nas duas tabelas, e as duas na publicação `supabase_realtime`. Isso já foi feito pelo `hub_whatsapp_hub.sql`.
 - Não é preciso criar nenhuma variável nova no Vercel: a rota usa `SUPABASE_URL` e `SUPABASE_SERVICE_KEY`.
 
 ## Como testar
 ```sql
-insert into whatsapp.conversas (telefone, nome, ultimo_texto, ultima_msg_em, ultima_entrada_em, nao_lidas, atendido)
+insert into whatsapp_hub.conversas (telefone, nome, ultimo_texto, ultima_msg_em, ultima_entrada_em, nao_lidas, atendido)
 values ('5511999990000', 'Cliente Teste', 'Cadê meu pedido?', now(), now(), 1, false);
-insert into whatsapp.mensagens (telefone, direcao, tipo, texto, template, status, criado_em) values
+insert into whatsapp_hub.mensagens (telefone, direcao, tipo, texto, template, status, criado_em) values
 ('5511999990000', 'saida', 'template', 'Seu pedido 123 atrasou, já estamos verificando.', 'aviso_atraso', 'lida', now() - interval '1 hour'),
 ('5511999990000', 'entrada', 'text', 'Cadê meu pedido?', null, 'recebida', now());
 ```
@@ -55,8 +55,8 @@ O que conferir:
 
 Para apagar o teste:
 ```sql
-delete from whatsapp.mensagens where telefone='5511999990000';
-delete from whatsapp.conversas where telefone='5511999990000';
+delete from whatsapp_hub.mensagens where telefone='5511999990000';
+delete from whatsapp_hub.conversas where telefone='5511999990000';
 ```
 
 ## Limites desta versão
