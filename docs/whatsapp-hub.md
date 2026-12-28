@@ -63,3 +63,8 @@ delete from whatsapp_hub.conversas where telefone='5511999990000';
 - Não há envio de modelo depois de 24h (fica para a fase 2).
 - O contexto do cliente (atraso, cobrança) é um espaço reservado, porque as tabelas do Hub não têm o telefone para fazer a ligação.
 - A lista de mensagens não é virtualizada: a tela carrega 50 por vez.
+
+## Tempo real
+- O canal só é assinado depois de passar o token da sessão ao Realtime (`setAuth`). Sem isso ele conecta como anônimo, o RLS descarta os eventos e nenhum erro aparece.
+- Busca de segurança: a cada 4 s até o tempo real entregar o primeiro evento, depois a cada 20 s. Em segundo plano, 20 s. Também ao voltar para a aba e quando a conexão volta.
+- Não remover as políticas `n8n_tudo` de `whatsapp_hub.conversas` e `whatsapp_hub.mensagens`: sem elas o n8n para de gravar.

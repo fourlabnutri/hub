@@ -188,11 +188,14 @@ const RAPIDAS_PADRAO = [
 
   // ---------- lista ----------
   const PAG = 100;
-  async function carregarConversas(mais) {
+  function consultaConversas() {
     let q = db.from('conversas').select('*').order('atendido', { ascending: true }).order('ultima_msg_em', { ascending: false, nullsFirst: false });
     const t = busca.replace(/[,()%*\\]/g, ' ').trim(), dig = t.replace(/\D/g, '');
     if (t) q = q.or(`nome.ilike.%${t}%` + (dig.length >= 3 ? `,telefone.ilike.%${dig}%` : ''));
-    const de = mais ? CONV.size : 0, r = await q.range(de, de + PAG - 1);
+    return q;
+  }
+  async function carregarConversas(mais) {
+    const de = mais ? CONV.size : 0, r = await consultaConversas().range(de, de + PAG - 1);
     if (r.error) { $('#lista').innerHTML = `<div class="vazio">${IC.aviso}${esc(falhaDb(r.error))}</div>`; return; }
     if (!mais) CONV.clear();
     r.data.forEach(c => CONV.set(c.telefone, c)); temMaisConv = r.data.length === PAG;
@@ -281,14 +284,16 @@ const RAPIDAS_PADRAO = [
 
   // ---------- conversa ----------
   const PAGM = 50;
+  let pronta = null;   // telefone cuja conversa já terminou de carregar
+  const ultimas = tel => db.from('mensagens').select('*').eq('telefone', tel).order('criado_em', { ascending: false }).order('id', { ascending: false }).limit(PAGM);
   async function abrir(tel) {
     if (atual === tel) { $('#wa').classList.add('abre'); return; }
-    atual = tel; MSG = []; $('#wa').classList.add('abre'); desenharLista(); montarConversa();
+    atual = tel; pronta = null; MSG = []; $('#wa').classList.add('abre'); desenharLista(); montarConversa();
     $('#ms').innerHTML = '<div class="vazio" style="margin:auto"><span class="rel"></span></div>';
-    const r = await db.from('mensagens').select('*').eq('telefone', tel).order('criado_em', { ascending: false }).order('id', { ascending: false }).limit(PAGM);
+    const r = await ultimas(tel);
     if (atual !== tel) return;
     if (r.error) { $('#ms').innerHTML = `<div class="vazio">${esc(falhaDb(r.error))}</div>`; return; }
-    MSG = r.data.reverse(); temMaisMsg = r.data.length === PAGM;
+    MSG = r.data.reverse(); temMaisMsg = r.data.length === PAGM; pronta = tel;
     desenharTudo(); $('#ms').scrollTop = $('#ms').scrollHeight; marcarLida(tel); $('#txt').focus({ preventScroll: true });
   }
   async function anteriores() {
@@ -672,6 +677,7 @@ const RAPIDAS_PADRAO = [
   function onConversa(p) {
     const c = p.new; if (!c || !c.telefone) return;
     const velha = CONV.get(c.telefone);
+    if (velha && Date.parse(c.atualizado_em) < Date.parse(velha.atualizado_em)) return;   // leitura atrasada não desfaz o que já está na tela
     if (velha || !busca) CONV.set(c.telefone, Object.assign(velha || {}, c));
     if (c.telefone === atual && c.nao_lidas && !document.hidden) marcarLida(atual);
     clearTimeout(tLista); tLista = setTimeout(() => desenharLista(), 60); clearTimeout(tCont); tCont = setTimeout(contarAguardando, 400);
@@ -679,7 +685,7 @@ const RAPIDAS_PADRAO = [
   }
   function onMensagem(p) {
     const m = p.new; if (!m || !m.telefone) return;
-    if (p.eventType === 'INSERT' && m.direcao === 'entrada') avisar(CONV.get(m.telefone));
+    if (p.eventType === 'INSERT' && m.direcao === 'entrada' && !p.busca) avisarUma(m.telefone, m.criado_em);
     if (m.telefone !== atual) return;
     const i = MSG.findIndex(x => x.id === m.id);
     if (i >= 0) { MSG[i] = Object.assign(MSG[i], m); trocar(MSG[i]); return; }
@@ -691,22 +697,91 @@ const RAPIDAS_PADRAO = [
     MSG.push(m); acrescentar(m);
     if (m.direcao === 'entrada' && !document.hidden) marcarLida(atual);
   }
-  let caiu = false;
-  hub.channel('whatsapp-hub')
-    .on('postgres_changes', { event: '*', schema: 'whatsapp_hub', table: 'conversas' }, onConversa)
-    .on('postgres_changes', { event: '*', schema: 'whatsapp_hub', table: 'mensagens' }, onMensagem)
-    .on('postgres_changes', { event: '*', schema: 'whatsapp_hub', table: 'conversa_etiquetas' }, p => {
-      const x = p.eventType === 'DELETE' ? p.old : p.new; if (!x || !x.telefone) return;
-      const s = CE.get(x.telefone) || new Set(); CE.set(x.telefone, s);
-      p.eventType === 'DELETE' ? s.delete(x.etiqueta_id) : s.add(x.etiqueta_id);
-      desenharLista(); if (x.telefone === atual) desenharContexto();
-    })
-    .subscribe(st => {
-      if (st === 'SUBSCRIBED') { $('#net').hidden = true; if (caiu) { caiu = false; carregarConversas(); contarAguardando(); if (atual) { const t = atual; atual = null; abrir(t); } } }
-      else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') { caiu = true; $('#net').hidden = false; }
-    });
+  // um aviso por mensagem, venha ela do tempo real ou da busca
+  const AVISADO = new Map();
+  function avisarUma(tel, iso) {
+    const t = Date.parse(iso) || 0; if (t <= (AVISADO.get(tel) || 0) + 1000) return;
+    AVISADO.set(tel, t); avisar(CONV.get(tel) || { telefone: tel });
+  }
+
+  // O canal precisa entrar com o token do usuário: sem ele conecta como anônimo e o RLS descarta os eventos sem dar erro.
+  let canal = null, tokRt = null, vivo = false, rtOk = false, tCanal, ligando = false;
+  const rede = ok => { $('#net').hidden = ok; };
+  async function tokenRt() {
+    const { data } = await hub.auth.getSession(), tk = data && data.session && data.session.access_token;
+    if (tk && tk !== tokRt) { tokRt = tk; await hub.realtime.setAuth(tk); }
+    return tk;
+  }
+  async function ligarCanal() {
+    clearTimeout(tCanal); if (ligando) return; ligando = true;
+    try {
+      if (canal) { const velho = canal; canal = null; await hub.removeChannel(velho); }
+      if (!await tokenRt()) { rede(false); tCanal = setTimeout(ligarCanal, 5000); return; }
+      const ouvir = f => p => { rtOk = true; f(p); };
+      const este = canal = hub.channel('whatsapp-hub-' + Date.now())
+        .on('postgres_changes', { event: '*', schema: 'whatsapp_hub', table: 'conversas' }, ouvir(onConversa))
+        .on('postgres_changes', { event: '*', schema: 'whatsapp_hub', table: 'mensagens' }, ouvir(onMensagem))
+        .on('postgres_changes', { event: '*', schema: 'whatsapp_hub', table: 'conversa_etiquetas' }, p => {
+          const x = p.eventType === 'DELETE' ? p.old : p.new; if (!x || !x.telefone) return;
+          const s = CE.get(x.telefone) || new Set(); CE.set(x.telefone, s);
+          p.eventType === 'DELETE' ? s.delete(x.etiqueta_id) : s.add(x.etiqueta_id);
+          desenharLista(); if (x.telefone === atual) desenharContexto();
+        });
+      este.subscribe((st, e) => {
+        if (este !== canal) return;
+        vivo = st === 'SUBSCRIBED'; rede(vivo);
+        if (vivo) { clearTimeout(tCanal); sincronizar(); }
+        else { rtOk = false; console.warn('WhatsApp, tempo real:', st, e && e.message ? e.message : ''); clearTimeout(tCanal); tCanal = setTimeout(ligarCanal, 5000); }
+      });
+    } catch (e) { rede(false); tCanal = setTimeout(ligarCanal, 5000); }
+    finally { ligando = false; }
+  }
+  hub.auth.onAuthStateChange(() => { setTimeout(() => tokenRt().catch(() => {}), 0); });
+
+  // ---------- busca de segurança: pega o que o tempo real não trouxe ----------
+  const BASE = ['nome', 'ultimo_texto', 'ultima_msg_em', 'ultima_entrada_em', 'nao_lidas', 'atendido', 'atendente', 'etapa_id'];
+  let sinc = false, tSinc;
+  async function sincronizar() {
+    if (sinc) return; sinc = true;
+    try {
+      await tokenRt();
+      const tel = atual, b = busca;
+      const [rc, rm] = await Promise.all([consultaConversas().range(0, PAG - 1), tel && pronta === tel ? ultimas(tel) : null]);
+      if (rc.error) throw rc.error;
+      if (b === busca) rc.data.forEach(c => {
+        const v = CONV.get(c.telefone); if (v && !BASE.some(k => (v[k] ?? null) !== (c[k] ?? null))) return;
+        const nova = c.ultima_entrada_em && (!v || Date.parse(c.ultima_entrada_em) > (Date.parse(v.ultima_entrada_em) || 0));
+        if (nova) rtOk = false;
+        onConversa({ new: c }); if (nova && c.nao_lidas) avisarUma(c.telefone, c.ultima_entrada_em);
+      });
+      if (rm && !rm.error && tel === atual && pronta === tel) juntar(rm.data.reverse());
+      if (vivo) rede(true);
+    } catch (e) { rede(false); }
+    finally { sinc = false; agendar(); }
+  }
+  // compara as últimas 50 por id e status; não repete mensagem nem mexe no texto digitado
+  function juntar(L) {
+    const reais = MSG.filter(x => !x._tmp), ids = new Set(reais.map(x => x.id)), ult = reais.length ? reais[reais.length - 1].criado_em : '';
+    if (L.length === PAGM && !L.some(m => ids.has(m.id))) {   // ficou longe demais: recomeça das últimas
+      const fim = noFim(); MSG = L.concat(MSG.filter(x => x._tmp)); temMaisMsg = true; desenharTudo(); if (fim) $('#ms').scrollTop = $('#ms').scrollHeight; return; }
+    let meio = false;
+    for (const m of L) {
+      const v = MSG.find(x => x.id === m.id);
+      if (v) { if (v.status !== m.status || v.erro !== m.erro || v.midia_path !== m.midia_path) onMensagem({ eventType: 'UPDATE', new: m }); }
+      else if (Date.parse(m.criado_em) >= (Date.parse(ult) || 0)) onMensagem({ eventType: 'INSERT', new: m, busca: true });
+      else if (L.length === PAGM || !temMaisMsg || m.criado_em > MSG[0].criado_em) { MSG.push(m); meio = true; }
+    }
+    if (meio) { const el = $('#ms'), y = el.scrollTop, h = el.scrollHeight, fim = noFim();
+      MSG.sort((a, b) => Date.parse(a.criado_em) - Date.parse(b.criado_em)); desenharTudo(); el.scrollTop = fim ? el.scrollHeight : y + el.scrollHeight - h; }
+  }
+  // até o tempo real entregar o primeiro evento (ou se ele falhar), busca a cada 4 s; depois, a cada 20 s
+  function agendar() { clearTimeout(tSinc); tSinc = setTimeout(sincronizar, document.hidden || (vivo && rtOk) ? 20e3 : 4e3); }
+  const voltar = () => { if (!vivo) ligarCanal(); sincronizar(); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) voltar(); });
+  addEventListener('online', voltar); addEventListener('offline', () => rede(false));
 
   addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.veu,.luz,.pop') && atual && innerWidth <= 860) $('#volta').click(); });
   await Promise.all([carregarConversas(), contarAguardando(), carregarRapidas(), carregarCrm(), carregarModelos()]);
+  ligarCanal(); agendar();
   setVista(localStorage.getItem('wa-vista') === 'quadro' ? 'quadro' : 'lista');
 })();
