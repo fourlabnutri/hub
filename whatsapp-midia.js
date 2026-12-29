@@ -75,11 +75,11 @@ const WAMidia = (() => {
   async function gravar() {
     await script('lib/opus-recorder.min.js');
     if (!window.Recorder || !Recorder.isRecordingSupported()) throw new Error('Este navegador não grava áudio.');
-    const rec = new Recorder({ encoderPath: 'lib/opus-encoder.min.js', numberOfChannels: 1, encoderSampleRate: 48000, encoderBitRate: 32000, encoderApplication: 2048, streamPages: false });
+    const rec = new Recorder({ mediaTrackConstraints: { channelCount: 1, echoCancellation: true, noiseSuppression: true }, encoderPath: 'lib/opus-encoder.min.js', numberOfChannels: 1, encoderSampleRate: 48000, encoderBitRate: 32000, encoderApplication: 2048, streamPages: false });
     let dado, pronto; const chegou = new Promise(ok => { pronto = ok; });
     rec.ondataavailable = b => { dado = b; pronto(); };
     try { await rec.start(); }
-    catch (e) { try { rec.close(); } catch (x) {} throw new Error(/NotAllowed|Permission/i.test(e && e.name) ? 'Libere o microfone para o Hub nas permissões do navegador.' : /NotFound/i.test(e && e.name) ? 'Nenhum microfone encontrado.' : 'Não foi possível abrir o microfone.'); }
+    catch (e) { try { rec.close(); } catch (x) {} throw new Error(/NotAllowed|Permission/i.test(e && e.name) ? 'O microfone está bloqueado. Clique no cadeado ao lado do endereço do site, libere o Microfone e tente de novo.' : /NotFound|Overconstrained/i.test(e && e.name) ? 'Nenhum microfone encontrado. Conecte um microfone ou headset.' : /NotReadable|TrackStart/i.test(e && e.name) ? 'O microfone está em uso por outro programa. Feche-o e tente de novo.' : 'Não foi possível abrir o microfone.'); }
     const fecha = () => { try { rec.close(); } catch (e) {} };
     return {
       cancelar() { rec.ondataavailable = () => {}; Promise.resolve(rec.stop()).catch(() => {}).finally(fecha); },

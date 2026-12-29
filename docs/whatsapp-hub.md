@@ -72,6 +72,6 @@ delete from whatsapp_hub.conversas where telefone='5511999990000';
 ## Arquivos
 - Envio: a tela confere e converte (`whatsapp-midia.js`), sobe para o bucket `whatsapp-midia` com link assinado e só então a rota insere a linha. A rota confirma que o arquivo está no bucket antes do INSERT.
 - Aceitos: JPG e PNG até 5 MB (WebP, HEIC e fotos grandes viram JPG); OGG Opus mono, MP3 e M4A até 16 MB; MP4 H.264 com AAC até 16 MB; PDF, Word, Excel, PowerPoint e TXT até 100 MB.
-- Áudio gravado na tela: OGG Opus mono de verdade (`opus-recorder`).
+- Áudio gravado na tela: OGG Opus mono de verdade (`opus-recorder`). Gravar, parar, ouvir e só então enviar; de 1 segundo a 5 minutos.
 - Recebimento: a mensagem entra sem arquivo e o UPDATE com `midia_path` (ou `erro`) refaz a bolha.
 - Links assinados de 15 minutos. SVG, HTML e tudo que não for imagem, áudio ou vídeo sai com download forçado; o PDF é mostrado com o tipo fixado.

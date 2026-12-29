@@ -335,9 +335,9 @@ const RAPIDAS_PADRAO = [
         <div class="cmp"><div class="caixa vidro" id="caixa">
           <button class="ico" type="button" id="clip" title="Anexar" aria-label="Anexar arquivo">${IC.clipe}</button>
           <textarea id="txt" rows="1" maxlength="4000" placeholder="Mensagem" aria-label="Mensagem"></textarea>
-          <button class="ico" type="button" id="raio" title="Respostas rápidas" aria-label="Respostas rápidas">${IC.raio}</button>
-          <button class="ico" type="button" id="mic" title="Gravar áudio" aria-label="Gravar áudio">${IC.mic}</button></div>
-        <button class="env" id="env" type="button" aria-label="Enviar" disabled>${IC.env}</button></div>
+          <button class="ico" type="button" id="raio" title="Respostas rápidas" aria-label="Respostas rápidas">${IC.raio}</button></div>
+        <button class="env" id="env" type="button" aria-label="Enviar" disabled>${IC.env}</button>
+        <button class="env mic" id="mic" type="button" title="Gravar áudio" aria-label="Gravar áudio">${IC.mic}</button></div>
         <div class="err" id="err" hidden></div></div>`;
     $('#volta').onclick = () => { pararGravacao(); $('#wa').classList.remove('abre'); setTimeout(() => { atual = null; desenharLista(); desenharContexto(); }, 300); };
     $('#atd').onclick = () => atender(!c.atendido);
@@ -370,8 +370,8 @@ const RAPIDAS_PADRAO = [
     const el = $('#jan'); if (!el) return; const ms = janela(CONV.get(atual)), fora = ms <= 0;
     el.className = 'jan' + (fora ? ' fora' : ms < 3 * 3600e3 ? ' perto' : '');
     el.innerHTML = fora ? IC.aviso + '<span>Passou de 24h desde a última mensagem do cliente: só dá para enviar um modelo aprovado.</span><button class="pil ok" type="button" id="envMod">Enviar modelo</button>' : `${IC.relogio}Responder em até ${Math.floor(ms / 3600e3)}h${String(Math.floor(ms % 3600e3 / 60e3)).padStart(2, '0')}`;
-    $('#txt').disabled = $('#clip').disabled = $('#raio').disabled = $('#mic').disabled = fora; $('#env').disabled = !(grav && grav.enviar) && (fora || !$('#txt').value.trim());
-    $('#caixa').style.opacity = fora ? .6 : 1;
+    $('#txt').disabled = $('#clip').disabled = $('#raio').disabled = fora; $('#mic').disabled = fora || !!$('#mic .rel'); $('#env').disabled = fora || !$('#txt').value.trim();
+    $('#caixa').style.opacity = fora ? .6 : 1; if (fora && grav && grav.cancelar) { pararGravacao(); erroEnvio('A janela de 24h acabou e a gravação foi descartada.'); }
     const em = $('#envMod'); if (em) em.onclick = () => novaConversa({ telefone: atual, fixo: true });
     const s = $('#sub'), c = CONV.get(atual); if (s && c) s.innerHTML = subtitulo(c);
   }
@@ -562,25 +562,51 @@ const RAPIDAS_PADRAO = [
       const { mensagem } = await api('responder', { telefone: tel, texto: tmp.texto || '', midia: { path: up.path, nome: a.f.name, mime, tamanho: a.f.size } });
       const el = document.querySelector(`.b[data-id="${tmp.id}"]`); if (el) { const u = el.querySelector('.up'); if (u) u.remove(); const r = el.querySelector('.dl .rel'); if (r) r.outerHTML = IC.dl; }
       delete tmp._prog; confirmar(tmp, mensagem, tel); toast({ document: 'Documento enviado', video: 'Vídeo enviado', audio: 'Áudio enviado' }[a.tipo] || 'Foto enviada');
-    } catch (e) { desfazer(tmp, tel); if (atual === tel) erroEnvio(e.message); toast(e.message, true); }
+    } catch (e) { desfazer(tmp, tel); if (atual === tel) erroEnvio(e.message); toast(e.message, true); return false; }
   }
 
   // ---------- áudio gravado na tela ----------
+  const MAX_GRAV = 300;   // segundos
   let grav = null;
-  async function gravarAudio() {
-    if (grav) return; const tel = atual, meu = grav = {}; erroEnvio('');
-    const mic = $('#mic'); mic.disabled = true; mic.innerHTML = '<span class="rel"></span>'; const solta = () => { mic.disabled = false; mic.innerHTML = IC.mic; };
-    let r; try { r = await WAMidia.gravar(); solta(); } catch (e) { solta(); if (grav === meu) grav = null; if (atual === tel) erroEnvio(e.message); return; }
-    if (atual !== tel || grav !== meu) { r.cancelar(); if (grav === meu) grav = null; return; }
-    const t0 = Date.now(), cx = $('#caixa'); cx.classList.add('gravando');
-    cx.insertAdjacentHTML('beforeend', `<div class="grv"><button class="ico" type="button" id="gx" aria-label="Descartar gravação">${IC.lixo}</button><i></i><span id="gt" role="timer">0:00</span><small>Gravando</small></div>`);
-    const env = $('#env'), rel = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $('#gt') && ($('#gt').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); if (s >= 1800) meu.enviar(); }, 250);
-    const limpa = () => { clearInterval(rel); grav = null; cx.classList.remove('gravando'); const g = cx.querySelector('.grv'); if (g) g.remove(); if (env.isConnected) { env.onclick = enviar; env.disabled = !$('#txt').value.trim(); } };
-    meu.cancelar = () => { r.cancelar(); limpa(); };
-    meu.enviar = async () => { limpa(); try { const a = await r.parar(); if (atual === tel) enviarArquivo({ ...a, url: URL.createObjectURL(a.f), leg: '' }); } catch (e) { erroEnvio(e.message); } };
-    $('#gx').onclick = meu.cancelar; env.disabled = false; env.onclick = meu.enviar; env.focus();
+  const relogio = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  // mostra a barra no lugar do campo de texto (o que estava digitado continua lá)
+  function barraAudio(html) {
+    const cmp = document.querySelector('.cmp'), cx = $('#caixa'), velha = cx.querySelector('.grv'); if (velha) velha.remove();
+    cmp.classList.toggle('gravando', !!html); if (html) cx.insertAdjacentHTML('beforeend', `<div class="grv">${html}</div>`);
   }
-  const pararGravacao = () => { if (grav && grav.cancelar) grav.cancelar(); };
+  async function gravarAudio() {
+    if (grav) return; const tel = atual, meu = grav = {}, mic = $('#mic'); erroEnvio(''); fecharPop();
+    mic.disabled = true; mic.innerHTML = '<span class="rel"></span>';
+    let r, falha; try { r = await WAMidia.gravar(); } catch (e) { falha = e; }
+    mic.innerHTML = IC.mic; mic.disabled = false;
+    if (falha) { if (grav === meu) grav = null; if (atual === tel) erroEnvio(falha.message); return; }
+    if (atual !== tel || grav !== meu) { r.cancelar(); if (grav === meu) grav = null; return; }
+    const t0 = Date.now(); let fim = false;
+    barraAudio(`<i></i><span id="gt" role="timer">0:00</span><small id="gs">Gravando</small><button class="pil" type="button" id="gx">Cancelar</button><button class="pil ok" type="button" id="gp">Parar</button>`);
+    const rel = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), falta = MAX_GRAV - s; $('#gt').textContent = relogio(s);
+      if (falta <= 30) { $('#gs').textContent = `Restam ${Math.max(0, falta)} s`; $('#gs').className = 'perto'; } if (falta <= 0) parar(); }, 250);
+    const sai = () => { fim = true; clearInterval(rel); if (grav === meu) grav = null; };
+    meu.cancelar = () => { if (fim) return; sai(); r.cancelar(); barraAudio(''); };
+    const parar = async () => {
+      if (fim) return; if (Date.now() - t0 < 1000) { meu.cancelar(); erroEnvio('Gravação muito curta. Grave por pelo menos 1 segundo.'); return; }
+      fim = true; clearInterval(rel); $('#gp').disabled = $('#gx').disabled = true;
+      try { const a = await r.parar(); if (grav === meu) { grav = null; if (atual === tel) ouvirAudio({ ...a, url: URL.createObjectURL(a.f), leg: '' }); } }
+      catch (e) { if (grav === meu) { grav = null; if (atual === tel) { barraAudio(''); erroEnvio(e.message); } } }
+      finally { fim = true; }
+    };
+    $('#gx').onclick = meu.cancelar; $('#gp').onclick = parar; $('#gp').focus();
+  }
+  // ouvir antes de enviar: nada sai sem o clique em Enviar
+  function ouvirAudio(a) {
+    const tel = atual, meu = grav = {};
+    barraAudio(`<audio controls src="${a.url}"></audio><button class="pil" type="button" id="gx">Descartar</button><button class="pil ok" type="button" id="ge">Enviar</button>`);
+    const sai = () => { if (grav === meu) grav = null; barraAudio(''); };
+    meu.cancelar = () => { sai(); URL.revokeObjectURL(a.url); };
+    $('#gx').onclick = meu.cancelar;
+    $('#ge').onclick = async () => { sai(); if (await enviarArquivo(a) === false && atual === tel && !grav) ouvirAudio(a); };   // se o envio falhar, a gravação volta
+    $('#ge').focus();
+  }
+  const pararGravacao = () => { if (!grav) return; if (grav.cancelar) grav.cancelar(); grav = null; };
 
   // ---------- respostas rápidas: "/" ----------
   let rapSel = 0, rapLista = [], rapToken = null;

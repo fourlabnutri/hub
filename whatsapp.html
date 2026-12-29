@@ -146,7 +146,10 @@
   /* acessibilidade no canto de baixo: acima do botão de enviar */
   .a11y-fab[style*="bottom: 22px"][style*="right: 22px"], .a11y-reabrir{ bottom:96px !important; } .a11y-panel[style*="bottom: 82px"][style*="right: 22px"]{ bottom:156px !important; }
   .sem-arq.carr{ display:flex; gap:8px; align-items:center; } .mot{ display:block; font-size:11.5px; color:#a31515; margin-top:2px; }
-  .caixa.gravando > :not(.grv){ display:none; } .grv{ flex:1; display:flex; align-items:center; gap:10px; min-height:40px; } .grv small{ color:var(--muted); }
+  /* sem texto: microfone; com texto: enviar */
+  .cmp .env:not(.mic):disabled, .cmp:has(.env:not(.mic):not(:disabled)) .mic, .cmp.gravando .env, .cmp.gravando .caixa > :not(.grv){ display:none; } .mic:hover svg{ transform:none; }
+  .grv{ flex:1; display:flex; align-items:center; gap:10px; min-height:40px; min-width:0; padding-left:10px; } .grv small{ color:var(--muted); flex:1; } .grv small.perto{ color:#c81e1e; font-weight:700; }
+  .grv audio{ flex:1; min-width:0; height:38px; } .grv .pil{ flex-shrink:0; }
   .grv i{ width:10px; height:10px; border-radius:50%; background:#d92b2b; animation:grv 1.2s infinite; } .grv span{ font-weight:700; font-variant-numeric:tabular-nums; } @keyframes grv{ 50%{ opacity:.25; } }
   @media (prefers-reduced-motion:reduce){ .grv i{ animation:none; } }
   .cmp{ display:flex; gap:8px; align-items:flex-end; }
