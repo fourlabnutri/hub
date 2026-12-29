@@ -68,3 +68,10 @@ delete from whatsapp_hub.conversas where telefone='5511999990000';
 - O canal só é assinado depois de passar o token da sessão ao Realtime (`setAuth`). Sem isso ele conecta como anônimo, o RLS descarta os eventos e nenhum erro aparece.
 - Busca de segurança: a cada 4 s até o tempo real entregar o primeiro evento, depois a cada 20 s. Em segundo plano, 20 s. Também ao voltar para a aba e quando a conexão volta.
 - Não remover as políticas `n8n_tudo` de `whatsapp_hub.conversas` e `whatsapp_hub.mensagens`: sem elas o n8n para de gravar.
+
+## Arquivos
+- Envio: a tela confere e converte (`whatsapp-midia.js`), sobe para o bucket `whatsapp-midia` com link assinado e só então a rota insere a linha. A rota confirma que o arquivo está no bucket antes do INSERT.
+- Aceitos: JPG e PNG até 5 MB (WebP, HEIC e fotos grandes viram JPG); OGG Opus mono, MP3 e M4A até 16 MB; MP4 H.264 com AAC até 16 MB; PDF, Word, Excel, PowerPoint e TXT até 100 MB.
+- Áudio gravado na tela: OGG Opus mono de verdade (`opus-recorder`).
+- Recebimento: a mensagem entra sem arquivo e o UPDATE com `midia_path` (ou `erro`) refaz a bolha.
+- Links assinados de 15 minutos. SVG, HTML e tudo que não for imagem, áudio ou vídeo sai com download forçado; o PDF é mostrado com o tipo fixado.

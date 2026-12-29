@@ -28,6 +28,7 @@ const RAPIDAS_PADRAO = [
   // ---------- ícones ----------
   const sv = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const IC = {
+    mic: sv('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
     env: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l-.1 6.5L15 12l-11.7 1.9z"/></svg>',
     clipe: sv('<path d="m21 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5"/>'),
     raio: sv('<path d="M13 3 4 14h7l-1 7 9-11h-7z"/>'),
@@ -274,12 +275,19 @@ const RAPIDAS_PADRAO = [
   async function hidratar(raiz) {
     const els = [...(raiz || document).querySelectorAll('[data-p]:not([data-ok])')]; if (!els.length) return;
     const falta = [...new Set(els.map(e => e.dataset.p).filter(p => !(URLS.get(p) && URLS.get(p).ate > Date.now())))];
-    if (falta.length) { try { const { urls } = await api('midia', { paths: falta }); Object.entries(urls).forEach(([p, u]) => URLS.set(p, { url: u, ate: Date.now() + 50 * 60e3 })); } catch (e) { return; } }
+    if (falta.length) { try { const { urls } = await api('midia', { paths: falta }); Object.entries(urls).forEach(([p, u]) => URLS.set(p, { url: u, ate: Date.now() + 12 * 60e3 })); } catch (e) { return; } }
     els.forEach(el => { const u = URLS.get(el.dataset.p); if (!u) return; el.dataset.ok = 1; pôr(el, u.url); });
   }
   function pôr(el, url) {
-    if (el.tagName === 'A') el.href = url;
-    else { el.addEventListener(el.tagName === 'IMG' ? 'load' : 'loadeddata', () => { el.classList.add('ok'); el.parentElement.classList.add('ok'); }, { once: true }); el.src = url; }
+    if (el.tagName === 'A') { el.href = url; return; }
+    el.addEventListener(el.tagName === 'IMG' ? 'load' : 'loadeddata', () => { el.classList.add('ok'); el.parentElement.classList.add('ok'); }, { once: true });
+    // link vencido: pede outro uma vez; se ainda assim não abrir, oferece o download
+    el.onerror = async () => {
+      if (!el.isConnected) return; const p = el.dataset.p, b = el.closest('.b'), m = b && MSG.find(x => String(x.id) === b.dataset.id);
+      if (!el.dataset.re) { el.dataset.re = 1; URLS.delete(p); delete el.dataset.ok; await hidratar(el.parentElement); if (el.tagName === 'AUDIO') el.play().catch(() => {}); return; }
+      if (m) { const alvo = el.closest('.md-img') || el; alvo.outerHTML = cartao(m); hidratar(b); }
+    };
+    el.src = url;
   }
 
   // ---------- conversa ----------
@@ -288,7 +296,7 @@ const RAPIDAS_PADRAO = [
   const ultimas = tel => db.from('mensagens').select('*').eq('telefone', tel).order('criado_em', { ascending: false }).order('id', { ascending: false }).limit(PAGM);
   async function abrir(tel) {
     if (atual === tel) { $('#wa').classList.add('abre'); return; }
-    atual = tel; pronta = null; MSG = []; $('#wa').classList.add('abre'); desenharLista(); montarConversa();
+    pararGravacao(); atual = tel; pronta = null; MSG = []; $('#wa').classList.add('abre'); desenharLista(); montarConversa();
     $('#ms').innerHTML = '<div class="vazio" style="margin:auto"><span class="rel"></span></div>';
     const r = await ultimas(tel);
     if (atual !== tel) return;
@@ -327,15 +335,16 @@ const RAPIDAS_PADRAO = [
         <div class="cmp"><div class="caixa vidro" id="caixa">
           <button class="ico" type="button" id="clip" title="Anexar" aria-label="Anexar arquivo">${IC.clipe}</button>
           <textarea id="txt" rows="1" maxlength="4000" placeholder="Mensagem" aria-label="Mensagem"></textarea>
-          <button class="ico" type="button" id="raio" title="Respostas rápidas" aria-label="Respostas rápidas">${IC.raio}</button></div>
+          <button class="ico" type="button" id="raio" title="Respostas rápidas" aria-label="Respostas rápidas">${IC.raio}</button>
+          <button class="ico" type="button" id="mic" title="Gravar áudio" aria-label="Gravar áudio">${IC.mic}</button></div>
         <button class="env" id="env" type="button" aria-label="Enviar" disabled>${IC.env}</button></div>
         <div class="err" id="err" hidden></div></div>`;
-    $('#volta').onclick = () => { $('#wa').classList.remove('abre'); setTimeout(() => { atual = null; desenharLista(); desenharContexto(); }, 300); };
+    $('#volta').onclick = () => { pararGravacao(); $('#wa').classList.remove('abre'); setTimeout(() => { atual = null; desenharLista(); desenharContexto(); }, 300); };
     $('#atd').onclick = () => atender(!c.atendido);
     $('#info').onclick = () => $('#wa').classList.toggle('info');
     const t = $('#txt'); t.oninput = () => { cresce(); slash(); $('#env').disabled = !t.value.trim() || t.disabled; };
     t.onkeydown = teclado; t.onpaste = e => { const f = [...(e.clipboardData || {}).files || []]; if (f.length) { e.preventDefault(); prever(f); } };
-    $('#env').onclick = enviar; $('#clip').onclick = menuAnexo; $('#raio').onclick = () => abrirRapidas('', true);
+    $('#env').onclick = enviar; $('#clip').onclick = menuAnexo; $('#mic').onclick = gravarAudio; $('#raio').onclick = () => abrirRapidas('', true);
     const ms = $('#ms'); ms.onscroll = () => { if (ms.scrollTop < 80) anteriores(); if (noFim()) { $('#novas').hidden = true; novas = 0; } };
     $('#novas').onclick = () => { ms.scrollTo({ top: ms.scrollHeight, behavior: 'smooth' }); };
     ms.addEventListener('click', cliqueMsg);
@@ -361,7 +370,7 @@ const RAPIDAS_PADRAO = [
     const el = $('#jan'); if (!el) return; const ms = janela(CONV.get(atual)), fora = ms <= 0;
     el.className = 'jan' + (fora ? ' fora' : ms < 3 * 3600e3 ? ' perto' : '');
     el.innerHTML = fora ? IC.aviso + '<span>Passou de 24h desde a última mensagem do cliente: só dá para enviar um modelo aprovado.</span><button class="pil ok" type="button" id="envMod">Enviar modelo</button>' : `${IC.relogio}Responder em até ${Math.floor(ms / 3600e3)}h${String(Math.floor(ms % 3600e3 / 60e3)).padStart(2, '0')}`;
-    $('#txt').disabled = $('#clip').disabled = $('#raio').disabled = fora; $('#env').disabled = fora || !$('#txt').value.trim();
+    $('#txt').disabled = $('#clip').disabled = $('#raio').disabled = $('#mic').disabled = fora; $('#env').disabled = !(grav && grav.enviar) && (fora || !$('#txt').value.trim());
     $('#caixa').style.opacity = fora ? .6 : 1;
     const em = $('#envMod'); if (em) em.onclick = () => novaConversa({ telefone: atual, fixo: true });
     const s = $('#sub'), c = CONV.get(atual); if (s && c) s.innerHTML = subtitulo(c);
@@ -369,14 +378,25 @@ const RAPIDAS_PADRAO = [
   setInterval(atualizarJanela, 30e3);
 
   // ---------- bolhas ----------
+  // arquivo de cliente não é confiável: SVG e HTML nunca abrem na página, só baixam
+  const tipoVis = m => /svg|html|xml$/i.test(m.midia_mime || '') && !/openxml/.test(m.midia_mime) || /^(svg|html?|xml)$/.test(extDe(m.midia_nome || m.midia_path)) ? 'document' : m.tipo;
+  function semArquivo(m) {
+    const n = esc(MIDIA[m.tipo] || m.tipo);
+    if (m.erro) return `<span class="sem-arq">${n}: arquivo não disponível<small>${esc(m.erro)}</small></span>`;
+    if (m.direcao === 'entrada' && Date.now() - Date.parse(m.criado_em) < 10 * 60e3) return `<span class="sem-arq carr"><span class="rel"></span>${n}: carregando arquivo…</span>`;
+    return `<span class="sem-arq">${n}<small>O arquivo ainda não foi salvo no Hub; veja no celular da empresa.</small></span>`;
+  }
   function midiaHtml(m) {
-    const t = m.tipo, url = m._url, p = m.midia_path, src = url ? `src="${url}" class="ok"` : '', dp = p && !url ? `data-p="${esc(p)}"` : '';
+    const t = tipoVis(m), url = m._url, p = m.midia_path, src = url ? `src="${url}" class="ok"` : '', dp = p && !url ? `data-p="${esc(p)}"` : '';
     const prog = m._prog != null ? `<span class="up"><svg class="anel" viewBox="0 0 50 50"><circle class="f" cx="25" cy="25" r="20"/><circle class="p" cx="25" cy="25" r="20" stroke-dasharray="125.7" stroke-dashoffset="${125.7 * (1 - m._prog)}"/></svg></span>` : '';
-    if (!p && !url) return t && t !== 'text' && t !== 'template' && !m.template ? `<span class="sem-arq">${esc(MIDIA[t] || t)}<small>O arquivo ainda não foi salvo no Hub; veja no celular da empresa.</small></span>` : '';
+    if (!p && !url) return t && t !== 'text' && t !== 'template' && !m.template ? semArquivo(m) : '';
     if (t === 'image' || t === 'sticker') return `<button type="button" class="md-img ${url ? 'ok' : ''}" data-ver="${esc(p || '')}" ${url ? `data-url="${url}"` : ''} aria-label="Ver foto"><img alt="Foto" ${src} ${dp}>${prog}</button>`;
     if (t === 'video') return `<button type="button" class="md-img ${url ? 'ok' : ''}" aria-label="Ver vídeo"><video muted preload="metadata" playsinline ${src} ${dp}></video>${prog || `<span class="play">${IC.play}</span>`}</button>`;
     if (t === 'audio' || t === 'voice') return `<audio controls preload="none" ${url ? `src="${url}"` : ''} ${dp}></audio>`;
-    const ext = extDe(m.midia_nome || p);
+    return cartao(m);
+  }
+  function cartao(m) {
+    const url = m._url, p = m.midia_path, dp = p && !url ? `data-p="${esc(p)}"` : '', ext = extDe(m.midia_nome || p);
     return `<a class="doc" target="_blank" rel="noopener" ${url ? `href="${url}"` : ''} ${dp} download="${esc(m.midia_nome || 'arquivo')}"><span class="ext" style="background:${COR_EXT[ext] || '#6d6466'}">${esc(ext.toUpperCase().slice(0, 4))}</span>
       <span><b>${esc(m.midia_nome || 'Documento')}</b><small>${[ext.toUpperCase(), tam(m.midia_tamanho)].filter(Boolean).join(' · ')}</small></span><span class="dl">${m._prog != null ? '<span class="rel"></span>' : IC.dl}</span></a>`;
   }
@@ -387,12 +407,13 @@ const RAPIDAS_PADRAO = [
     if (m.status === 'enviada') return TK1;
     return TK2(m.status === 'lida' ? 'lida' : '');
   }
+  const marca = m => `${m._url ? '' : m.midia_path || ''}|${m.erro || ''}`;
   function bolha(m, ant, novo) {
     const out = m.direcao === 'saida', tpl = !!m.template, cont = ant && ant.direcao === m.direcao && !!ant.template === tpl && ant.criado_em && m.criado_em && diaDe(ant.criado_em) === diaDe(m.criado_em) && Date.parse(m.criado_em) - Date.parse(ant.criado_em) < 5 * 60e3 && ant.autor === m.autor;
-    const mid = midiaHtml(m), txt = m.texto && !(m.tipo !== 'text' && !m.midia_path && !m._url && !tpl && /^\[.*\]$/.test(m.texto)) ? esc(m.texto) : '';
+    const mid = midiaHtml(m), txt = m.texto && !(m.tipo !== 'text' && !tpl && /^\[[^\]]{1,24}\]$/.test(m.texto)) ? esc(m.texto) : '';
     const el = document.createElement('div');
-    el.className = `b ${out ? 'out' : 'in'} ${tpl ? 'tpl' : ''} ${m.status === 'falhou' ? 'falha' : ''} ${cont ? 'cont' : ''} ${novo ? 'novo' : ''}`; el.dataset.id = m.id;
-    el.innerHTML = `${tpl ? `<span class="tg">${IC.robo}${m.autor ? 'Modelo' : 'Aviso automático'} · ${esc(m.template)}</span>` : ''}${out && !tpl && !cont && m.autor && m.autor !== EMAIL ? `<span class="au">${esc(String(m.autor).split('@')[0])}</span>` : ''}${mid}${txt}<span class="mt">${m.criado_em ? hm(m.criado_em) : ''}${estado(m)}</span>${m.status === 'falhou' && !tpl ? `<button class="re" type="button" data-id="${m.id}">Tentar de novo</button>` : ''}`;
+    el.className = `b ${out ? 'out' : 'in'} ${tpl ? 'tpl' : ''} ${m.status === 'falhou' ? 'falha' : ''} ${cont ? 'cont' : ''} ${novo ? 'novo' : ''}`; el.dataset.id = m.id; el.dataset.s = marca(m);
+    el.innerHTML = `${tpl ? `<span class="tg">${IC.robo}${m.autor ? 'Modelo' : 'Aviso automático'} · ${esc(m.template)}</span>` : ''}${out && !tpl && !cont && m.autor && m.autor !== EMAIL ? `<span class="au">${esc(String(m.autor).split('@')[0])}</span>` : ''}${mid}${txt}<span class="mt">${m.criado_em ? hm(m.criado_em) : ''}${estado(m)}</span>${m.status === 'falhou' && m.erro ? `<small class="mot">${esc(m.erro)}</small>` : ''}${m.status === 'falhou' && !tpl ? `<button class="re" type="button" data-id="${m.id}">Tentar de novo</button>` : ''}`;
     return el;
   }
   const noFim = () => { const el = $('#ms'); return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 90; };
@@ -417,6 +438,8 @@ const RAPIDAS_PADRAO = [
   }
   function trocar(m) {
     const el = document.querySelector(`.b[data-id="${CSS.escape(String(m.id))}"]`); if (!el) return;
+    if (el.dataset.s !== marca(m)) {   // chegou o arquivo ou o motivo da falha: refaz a bolha
+      const k = MSG.findIndex(x => x.id === m.id), fim = noFim(), n = bolha(m, MSG[k - 1]); el.replaceWith(n); hidratar(n); desenharContexto(); if (fim) $('#ms').scrollTop = $('#ms').scrollHeight; return; }
     const i = MSG.findIndex(x => x.id === m.id), velho = el.querySelector('.tk'), antes = velho ? velho.getAttribute('class') : '';
     // só o rodapé muda (status): troca sem refazer a mídia, para não reiniciar vídeo/áudio
     const mt = el.querySelector('.mt'); if (mt) mt.innerHTML = `${m.criado_em ? hm(m.criado_em) : ''}${estado(m)}`;
@@ -431,27 +454,34 @@ const RAPIDAS_PADRAO = [
     const b = md.closest('.b'), m = b && MSG.find(x => String(x.id) === b.dataset.id); if (m) ver(m);
   }
   // visualizador: foto, vídeo, áudio, PDF; outros arquivos mostram o cartão. Sempre com "Baixar".
-  const urlDe = m => m._url || (URLS.get(m.midia_path) || {}).url;
+  async function urlDe(m) {
+    if (m._url) return m._url; const g = () => { const u = URLS.get(m.midia_path); return u && u.ate > Date.now() ? u.url : null; };
+    if (!g()) { try { const { urls } = await api('midia', { paths: [m.midia_path] }); Object.entries(urls).forEach(([p, u]) => URLS.set(p, { url: u, ate: Date.now() + 12 * 60e3 })); } catch (e) {} }
+    return g();
+  }
   async function baixar(url, nome) {
     try { const b = await (await fetch(url)).blob(), u = URL.createObjectURL(b), a = document.createElement('a');
       a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5e3); toast('Download iniciado'); }
     catch (e) { window.open(url, '_blank', 'noopener'); }
   }
-  function ver(m) {
-    const url = urlDe(m); if (!url) return toast('O arquivo ainda está carregando.', true);
-    const t = m.tipo, ext = extDe(m.midia_nome || m.midia_path), nome = m.midia_nome || ({ image: 'foto', video: 'video', audio: 'audio' }[t] || 'arquivo') + (ext !== 'arq' ? '.' + ext : '');
-    const u = esc(url), pdf = ext === 'pdf' || /pdf/.test(m.midia_mime || '');
+  async function ver(m) {
+    const url = await urlDe(m); if (!url) return toast('Não foi possível abrir o arquivo. Tente de novo.', true);
+    const t = tipoVis(m), ext = extDe(m.midia_nome || m.midia_path), nome = m.midia_nome || ({ image: 'foto', video: 'video', audio: 'audio' }[t] || 'arquivo') + (ext !== 'arq' ? '.' + ext : '');
+    const u = esc(url), pdf = ext === 'pdf' && !/html|svg|xml/.test(m.midia_mime || '');
     const corpo = t === 'image' || t === 'sticker' ? `<img src="${u}" alt="">` : t === 'video' ? `<video src="${u}" controls autoplay playsinline></video>`
-      : t === 'audio' || t === 'voice' ? `<audio src="${u}" controls autoplay></audio>` : pdf ? `<iframe src="${u}" title="${esc(nome)}"></iframe>`
+      : t === 'audio' || t === 'voice' ? `<audio src="${u}" controls autoplay></audio>` : pdf ? `<iframe title="${esc(nome)}"></iframe>`
       : `<div class="doc"><span class="ext" style="background:${COR_EXT[ext] || '#6d6466'}">${esc(ext.toUpperCase().slice(0, 4))}</span><span><b>${esc(nome)}</b><small>Sem pré-visualização · ${esc(tam(m.midia_tamanho) || ext.toUpperCase())}</small></span></div>`;
     const d = document.createElement('div'); d.className = 'luz'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', nome);
     d.innerHTML = `<div class="luz-h vidro"><span class="n"><b>${esc(nome)}</b><small>${[m.direcao === 'entrada' ? 'Recebido' : 'Enviado', m.criado_em ? quando(m.criado_em) + (diaDe(m.criado_em) === hoje() ? '' : ' ' + hm(m.criado_em)) : '', tam(m.midia_tamanho)].filter(Boolean).join(' · ')}</small></span>
       <button class="pil ok" type="button" data-b>${IC.dl}Baixar</button><button class="ico" type="button" data-x aria-label="Fechar">${IC.x}</button></div>
       <div class="luz-c">${corpo}</div>${m.texto ? `<div class="luz-leg">${esc(m.texto)}</div>` : ''}`;
     const k = e => { if (e.key === 'Escape') fechar(); };
-    const fechar = () => { removeEventListener('keydown', k); d.classList.add('sai'); setTimeout(() => d.remove(), 200); };
+    const fechar = () => { removeEventListener('keydown', k); d.classList.add('sai'); setTimeout(() => d.remove(), 200); if (blobPdf) URL.revokeObjectURL(blobPdf); };
+    let blobPdf = null;
     d.onclick = e => { if (e.target.closest('[data-b]')) return baixar(url, nome); if (e.target.closest('[data-x]') || e.target === d || e.target.classList.contains('luz-c')) fechar(); };
     addEventListener('keydown', k); document.body.appendChild(d); d.querySelector('[data-b]').focus();
+    // o tipo é fixado em PDF: o navegador nunca interpreta o arquivo do cliente como página
+    if (pdf && d.querySelector('iframe')) try { const b = await (await fetch(url)).blob(); blobPdf = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); d.querySelector('iframe').src = blobPdf; } catch (e) { toast('Não foi possível mostrar o PDF. Use Baixar.', true); }
   }
 
   // ---------- envio de texto ----------
@@ -483,20 +513,23 @@ const RAPIDAS_PADRAO = [
   function fecharPop() { const p = document.querySelector('.pop'); if (p) { p.remove(); return true; } return false; }
   function menuAnexo() {
     if (fecharPop()) return;
-    $('#caixa').insertAdjacentHTML('beforeend', `<div class="pop vidro" role="menu"><button type="button" data-a="m" role="menuitem"><span class="bol" style="background:linear-gradient(135deg,#6aa8e8,#2b6fc4)">${IC.foto}</span>Fotos e vídeos</button><button type="button" data-a="d" role="menuitem"><span class="bol" style="background:linear-gradient(135deg,#b59cf0,#7a54d8)">${IC.doc}</span>Documento</button></div>`);
+    $('#caixa').insertAdjacentHTML('beforeend', `<div class="pop vidro" role="menu"><button type="button" data-a="m" role="menuitem"><span class="bol" style="background:linear-gradient(135deg,#6aa8e8,#2b6fc4)">${IC.foto}</span>Fotos, vídeos e áudios</button><button type="button" data-a="d" role="menuitem"><span class="bol" style="background:linear-gradient(135deg,#b59cf0,#7a54d8)">${IC.doc}</span>Documento</button></div>`);
     document.querySelector('.pop').onclick = e => { const b = e.target.closest('button'); if (!b) return; fecharPop(); (b.dataset.a === 'm' ? $('#inMidia') : $('#inDoc')).click(); };
   }
-  $('#inMidia').onchange = $('#inDoc').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) prever(f, e.target.id === 'inDoc'); };
-  const tipoArq = (f, doc) => doc ? 'document' : /^image\/(jpeg|png|webp)$/.test(f.type) ? 'image' : /^video\/(mp4|3gpp)$/.test(f.type) ? 'video' : /^audio\//.test(f.type) ? 'audio' : 'document';
-  function prever(files, doc) {
-    const F = files.slice(0, 10).map(f => ({ f, tipo: tipoArq(f, doc), url: URL.createObjectURL(f), leg: '' })); let i = 0;
+  $('#inMidia').onchange = $('#inDoc').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) prever(f); };
+  async function prever(files) {
+    const tel = atual, F = [], erros = []; erroEnvio(''); const aviso = setTimeout(() => toast('Preparando arquivo…'), 500);
+    for (const f of files.slice(0, 10)) { try { const r = await WAMidia.preparar(f); F.push({ ...r, url: URL.createObjectURL(r.f), leg: '' }); } catch (e) { erros.push(`${f.name}: ${e.message}`); } }
+    clearTimeout(aviso); if (atual !== tel) return;
+    if (erros.length) { erroEnvio(erros.join(' ')); if (F.length) toast(erros.length + (erros.length > 1 ? ' arquivos recusados' : ' arquivo recusado'), true); }
+    if (!F.length) return; let i = 0;
     const v = document.createElement('div'); v.className = 'veu'; document.body.appendChild(v);
     const pinta = () => {
-      const a = F[i], cont = a.tipo === 'image' ? `<img src="${a.url}" alt="">` : a.tipo === 'video' ? `<video src="${a.url}" controls playsinline></video>` : midiaHtml({ tipo: 'document', _url: a.url, midia_nome: a.f.name, midia_tamanho: a.f.size });
+      const a = F[i], cont = a.tipo === 'image' ? `<img src="${a.url}" alt="">` : a.tipo === 'video' ? `<video src="${a.url}" controls playsinline></video>` : a.tipo === 'audio' ? `<audio src="${a.url}" controls></audio>` : midiaHtml({ tipo: 'document', _url: a.url, midia_nome: a.f.name, midia_tamanho: a.f.size });
       v.innerHTML = `<div class="folha vidro" role="dialog" aria-label="Enviar arquivos"><div class="folha-h"><h2>Enviar para ${esc(nomeDe(CONV.get(atual)))}</h2><button class="ico" type="button" id="fx" aria-label="Fechar">${IC.x}</button></div>
         <div class="folha-c"><div class="prev">${cont}</div>
         ${F.length > 1 ? `<div class="miniaturas">${F.map((x, j) => `<button type="button" data-j="${j}" class="${j === i ? 'on' : ''}">${x.tipo === 'image' ? `<img src="${x.url}" alt="">` : esc(extDe(x.f.name).toUpperCase())}</button>`).join('')}</div>` : ''}
-        <label class="campo">Legenda<input id="leg" maxlength="1024" placeholder="Opcional" value="${esc(a.leg)}"></label></div>
+ <label class="campo" ${a.tipo === 'audio' ? 'hidden style="display:none"' : ''}>Legenda<input id="leg" maxlength="1024" placeholder="Opcional" value="${esc(a.leg)}"></label></div>
         <div class="folha-r"><button class="pil" type="button" id="fc">Cancelar</button><button class="pil ok" type="button" id="fe">${IC.env.replace('<svg', '<svg width="16"')}Enviar ${F.length > 1 ? F.length + ' arquivos' : ''}</button></div></div>`;
       const fecha = () => { v.remove(); F.forEach(x => !x.usado && URL.revokeObjectURL(x.url)); };
       $('#fx').onclick = $('#fc').onclick = fecha; v.onclick = e => { if (e.target === v) fecha(); };
@@ -518,7 +551,7 @@ const RAPIDAS_PADRAO = [
     });
   }
   async function enviarArquivo(a) {
-    const tel = atual, mime = a.f.type || 'application/octet-stream';
+    const tel = atual, mime = a.f.type; if (!tel) return;
     const tmp = { id: 'tmp' + Date.now() + Math.random().toString(36).slice(2, 6), telefone: tel, direcao: 'saida', tipo: a.tipo, texto: a.leg.trim() || null, status: 'enviando', autor: EMAIL, criado_em: new Date().toISOString(),
       midia_nome: a.f.name, midia_mime: mime, midia_tamanho: a.f.size, _url: a.url, _prog: 0, _tmp: true };
     MSG.push(tmp); acrescentar(tmp);
@@ -528,9 +561,26 @@ const RAPIDAS_PADRAO = [
       await subir(up.path, up.token, a.f, p => { const c = anel(); if (c) c.style.strokeDashoffset = 125.7 * (1 - p); });
       const { mensagem } = await api('responder', { telefone: tel, texto: tmp.texto || '', midia: { path: up.path, nome: a.f.name, mime, tamanho: a.f.size } });
       const el = document.querySelector(`.b[data-id="${tmp.id}"]`); if (el) { const u = el.querySelector('.up'); if (u) u.remove(); const r = el.querySelector('.dl .rel'); if (r) r.outerHTML = IC.dl; }
-      delete tmp._prog; confirmar(tmp, mensagem, tel); toast(a.tipo === 'document' ? 'Documento enviado' : a.tipo === 'video' ? 'Vídeo enviado' : 'Foto enviada');
-    } catch (e) { desfazer(tmp, tel); toast(e.message, true); }
+      delete tmp._prog; confirmar(tmp, mensagem, tel); toast({ document: 'Documento enviado', video: 'Vídeo enviado', audio: 'Áudio enviado' }[a.tipo] || 'Foto enviada');
+    } catch (e) { desfazer(tmp, tel); if (atual === tel) erroEnvio(e.message); toast(e.message, true); }
   }
+
+  // ---------- áudio gravado na tela ----------
+  let grav = null;
+  async function gravarAudio() {
+    if (grav) return; const tel = atual, meu = grav = {}; erroEnvio('');
+    const mic = $('#mic'); mic.disabled = true; mic.innerHTML = '<span class="rel"></span>'; const solta = () => { mic.disabled = false; mic.innerHTML = IC.mic; };
+    let r; try { r = await WAMidia.gravar(); solta(); } catch (e) { solta(); if (grav === meu) grav = null; if (atual === tel) erroEnvio(e.message); return; }
+    if (atual !== tel || grav !== meu) { r.cancelar(); if (grav === meu) grav = null; return; }
+    const t0 = Date.now(), cx = $('#caixa'); cx.classList.add('gravando');
+    cx.insertAdjacentHTML('beforeend', `<div class="grv"><button class="ico" type="button" id="gx" aria-label="Descartar gravação">${IC.lixo}</button><i></i><span id="gt" role="timer">0:00</span><small>Gravando</small></div>`);
+    const env = $('#env'), rel = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $('#gt') && ($('#gt').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); if (s >= 1800) meu.enviar(); }, 250);
+    const limpa = () => { clearInterval(rel); grav = null; cx.classList.remove('gravando'); const g = cx.querySelector('.grv'); if (g) g.remove(); if (env.isConnected) { env.onclick = enviar; env.disabled = !$('#txt').value.trim(); } };
+    meu.cancelar = () => { r.cancelar(); limpa(); };
+    meu.enviar = async () => { limpa(); try { const a = await r.parar(); if (atual === tel) enviarArquivo({ ...a, url: URL.createObjectURL(a.f), leg: '' }); } catch (e) { erroEnvio(e.message); } };
+    $('#gx').onclick = meu.cancelar; env.disabled = false; env.onclick = meu.enviar; env.focus();
+  }
+  const pararGravacao = () => { if (grav && grav.cancelar) grav.cancelar(); };
 
   // ---------- respostas rápidas: "/" ----------
   let rapSel = 0, rapLista = [], rapToken = null;

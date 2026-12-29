@@ -8,11 +8,17 @@ import { quem } from './_auth.js';
 
 const erro = (res, c, m) => res.status(c).json({ erro: m });
 const BUCKET = 'whatsapp-midia';
-// limites da Meta por tipo (MB)
+// limites da Meta por tipo (MB) e formatos aceitos: mime -> [tipo, extensão]
 const LIM = { image: 5, video: 16, audio: 16, document: 100 };
-const tipoDe = mime => /^image\/(jpeg|png|webp)$/.test(mime) ? 'image' : /^video\/(mp4|3gpp)$/.test(mime) ? 'video' : /^audio\//.test(mime) ? 'audio' : 'document';
-const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/3gpp': '3gp', 'application/pdf': 'pdf' };
-const pathOk = p => /^(entrada|saida)\/[\w./-]{3,200}$/.test(p || '') && !String(p).includes('..');
+const OX = 'application/vnd.openxmlformats-officedocument.';
+const ACEITOS = { 'image/jpeg': ['image', 'jpg'], 'image/png': ['image', 'png'], 'video/mp4': ['video', 'mp4'],
+  'audio/ogg': ['audio', 'ogg'], 'audio/mpeg': ['audio', 'mp3'], 'audio/mp4': ['audio', 'm4a'],
+  'application/pdf': ['document', 'pdf'], 'text/plain': ['document', 'txt'], 'application/msword': ['document', 'doc'], [OX + 'wordprocessingml.document']: ['document', 'docx'],
+  'application/vnd.ms-excel': ['document', 'xls'], [OX + 'spreadsheetml.sheet']: ['document', 'xlsx'], 'application/vnd.ms-powerpoint': ['document', 'ppt'], [OX + 'presentationml.presentation']: ['document', 'pptx'] };
+const aceito = mime => Object.hasOwn(ACEITOS, mime) ? ACEITOS[mime] : null;
+const pathOk = p => typeof p === 'string' && p.length > 2 && p.length < 400 && !p.startsWith('/') && !p.includes('..');
+// só estes abrem na tela; o resto (inclusive SVG e HTML) sai com download forçado
+const NA_TELA = /\.(jpe?g|png|webp|gif|mp4|3gp|ogg|oga|opus|mp3|m4a|aac|amr)$/i;
 const fone = v => String(v || '').replace(/\D/g, '').slice(0, 20);
 
 export default async function handler(req, res) {
@@ -29,7 +35,7 @@ export default async function handler(req, res) {
     const store = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } }).storage.from(BUCKET);
     const inserir = async (tel, texto, m) => {
       const linha = { telefone: tel, direcao: 'saida', tipo: 'text', texto: texto || null, status: 'pendente', autor: eu.email };
-      if (m) Object.assign(linha, { tipo: tipoDe(m.mime), midia_path: m.path, midia_nome: m.nome, midia_mime: m.mime, midia_tamanho: m.tamanho });
+      if (m) Object.assign(linha, { tipo: aceito(m.mime)[0], texto: aceito(m.mime)[0] === 'audio' ? null : linha.texto, midia_path: m.path, midia_nome: m.nome, midia_mime: m.mime, midia_tamanho: m.tamanho });
       const r = await db.from('mensagens').insert(linha).select('*').single();
       if (r.error) return { error: r.error };
       await atendido(tel);
@@ -38,21 +44,22 @@ export default async function handler(req, res) {
 
     // link para subir um arquivo direto do navegador para o bucket (o arquivo não passa pela função)
     if (b.acao === 'upload') {
-      const mime = String(b.mime || '').toLowerCase().slice(0, 100), tam = Number(b.tamanho) || 0, t = tipoDe(mime);
-      if (!mime || !/^[\w.+-]+\/[\w.+-]+$/.test(mime)) return erro(res, 400, 'Tipo de arquivo inválido.');
+      const mime = String(b.mime || '').toLowerCase().slice(0, 100), tam = Number(b.tamanho) || 0, ac = aceito(mime);
+      if (!ac) return erro(res, 400, 'O WhatsApp não aceita este formato.');
+      const [t, ext] = ac;
       if (!tam || tam > LIM[t] * 1048576) return erro(res, 400, `Arquivo grande demais: o WhatsApp aceita até ${LIM[t]} MB para ${{ image: 'imagem', video: 'vídeo', audio: 'áudio', document: 'documento' }[t]}.`);
-      const ext = EXT[mime] || (String(b.nome || '').match(/\.([a-z0-9]{1,8})$/i) || [, 'bin'])[1].toLowerCase();
       const d = new Date(), path = `saida/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}.${ext}`;
       const s2 = await store.createSignedUploadUrl(path); if (s2.error) return erro(res, 500, 'Não foi possível preparar o envio do arquivo.');
       return res.status(200).json({ path, token: s2.data.token });
     }
-    // links assinados (1 h) para mostrar fotos, vídeos e documentos
+    // links assinados (15 min) para mostrar fotos, vídeos e documentos
     if (b.acao === 'midia') {
       const paths = (Array.isArray(b.paths) ? b.paths : []).filter(pathOk).slice(0, 100);
       if (!paths.length) return res.status(200).json({ urls: {} });
-      const s2 = await store.createSignedUrls(paths, 3600);
-      if (s2.error) return erro(res, 500, 'Não foi possível abrir os arquivos.');
-      return res.status(200).json({ urls: Object.fromEntries(s2.data.filter(x => x.signedUrl).map(x => [x.path, x.signedUrl])) });
+      const ver = paths.filter(p => NA_TELA.test(p)), baixar = paths.filter(p => !NA_TELA.test(p));
+      const rs = await Promise.all([ver.length ? store.createSignedUrls(ver, 900) : { data: [] }, baixar.length ? store.createSignedUrls(baixar, 900, { download: true }) : { data: [] }]);
+      if (rs.some(r => r.error)) return erro(res, 500, 'Não foi possível abrir os arquivos.');
+      return res.status(200).json({ urls: Object.fromEntries(rs.flatMap(r => r.data).filter(x => x.signedUrl).map(x => [x.path, x.signedUrl])) });
     }
     // respostas rápidas (/atalho): quem atende pode editar
     if (b.acao === 'rapidaSalvar') {
@@ -153,6 +160,8 @@ export default async function handler(req, res) {
       if (b.midia) {
         m = { path: String(b.midia.path || ''), nome: String(b.midia.nome || 'arquivo').slice(0, 200), mime: String(b.midia.mime || '').toLowerCase().slice(0, 100), tamanho: Number(b.midia.tamanho) || null };
         if (!/^saida\//.test(m.path) || !pathOk(m.path)) return erro(res, 400, 'Arquivo inválido.');
+        if (!aceito(m.mime)) return erro(res, 400, 'O WhatsApp não aceita este formato.');
+        if (texto.length > 1024) return erro(res, 400, 'A legenda passa de 1024 caracteres.');
       }
       if (tel.length < 10) return erro(res, 400, 'Telefone inválido.');
       if (!texto && !m) return erro(res, 400, 'Escreva a mensagem.');
@@ -162,6 +171,12 @@ export default async function handler(req, res) {
       if (c.error) return erro(res, 500, falta(c.error));
       const ult = c.data && c.data.ultima_entrada_em ? Date.parse(c.data.ultima_entrada_em) : 0;
       if (!ult || Date.now() - ult > 24 * 3600e3) return erro(res, 409, 'Passou de 24h: só dá para enviar um modelo aprovado.');
+      if (m) {   // o n8n age no INSERT: a linha só entra com o arquivo já salvo
+        const k = m.path.lastIndexOf('/'), nome = m.path.slice(k + 1), l = await store.list(m.path.slice(0, k), { search: nome, limit: 5 });
+        const arq = !l.error && l.data.find(x => x.name === nome); if (!arq) return erro(res, 409, 'O arquivo não terminou de subir. Envie de novo.');
+        m.tamanho = Number(arq.metadata && arq.metadata.size) || m.tamanho;
+        const [t] = aceito(m.mime); if (m.tamanho > LIM[t] * 1048576) return erro(res, 400, `O WhatsApp aceita até ${LIM[t]} MB para este tipo de arquivo.`);
+      }
       const r = await inserir(tel, texto, m);
       if (r.error) return erro(res, 500, falta(r.error));
       return res.status(200).json({ mensagem: r.data });
@@ -172,6 +187,7 @@ export default async function handler(req, res) {
       const m = await db.from('mensagens').select('telefone, texto, direcao, status, tipo, midia_path, midia_nome, midia_mime, midia_tamanho').eq('id', id).maybeSingle();
       if (m.error) return erro(res, 500, falta(m.error));
       if (!m.data || m.data.direcao !== 'saida' || m.data.status !== 'falhou' || (!m.data.texto && !m.data.midia_path)) return erro(res, 400, 'Só dá para reenviar uma resposta que falhou.');
+      if (m.data.midia_path && !aceito(m.data.midia_mime)) return erro(res, 400, 'O WhatsApp não aceita este formato. Envie o arquivo em outro formato.');
       const c = await db.from('conversas').select('ultima_entrada_em').eq('telefone', m.data.telefone).maybeSingle();
       const ult = c.data && c.data.ultima_entrada_em ? Date.parse(c.data.ultima_entrada_em) : 0;
       if (!ult || Date.now() - ult > 24 * 3600e3) return erro(res, 409, 'Passou de 24h: só dá para enviar um modelo aprovado.');
