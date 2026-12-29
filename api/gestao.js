@@ -7,7 +7,8 @@ import quadros from './_quadros.js';
 const TABELAS = new Set(['athletes', 'cycles', 'entries', 'products', 'teams', 'roteiro_exemplos', 'roteiro_biblioteca', 'crm_cards',
   'blog_textos', 'avisos', 'vendas_mensais', 'comissao_pagamentos', 'ia_contexto',
   'atleta_cadastro', 'atleta_compras', 'ia_acesso', 'ia_pedidos', 'sugestao_exemplos', 'sugestao_gravacoes', 'sugestoes', 'sugestoes_conteudo',
-  'fee_pagamentos', 'comprovantes', 'creators', 'creator_calendario', 'creator_entregas', 'creator_envios', 'creator_eventos', 'creator_mensagens', 'creator_semanas']);
+  'fee_pagamentos', 'comprovantes', 'creators', 'creator_calendario', 'creator_entregas', 'creator_envios', 'creator_eventos', 'creator_mensagens', 'creator_semanas',
+  'creator_pauta_mes', 'creator_relatorio', 'cobranca_modelos', 'ganchos_exemplos', 'ia_modelos_roteiro']);
 const METODOS = new Set(['from', 'select', 'insert', 'update', 'upsert', 'delete', 'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'is', 'in',
   'contains', 'containedBy', 'or', 'not', 'filter', 'match', 'order', 'limit', 'range', 'single', 'maybeSingle', 'textSearch']);
 const FILTROS = new Set(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'is', 'in', 'contains', 'containedBy', 'or', 'not', 'filter', 'match', 'textSearch']);

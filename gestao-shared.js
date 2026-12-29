@@ -670,7 +670,9 @@ async function carregarDashboardVendas(cupomCode, ym, descontoCupomPct, comissao
       buscarVendasYampi(cupomCode, ym, descontoCupomPct, comissaoPct),
       buscarVendasYampi(cupomCode, addMonths(ym, -1), descontoCupomPct, comissaoPct).catch(err=>{ console.warn('mês anterior', err); return null; }),
     ]);
-    container.innerHTML = dashboardVendasHtml(data, Object.assign({cupom:cupomCode, ym, descontoPct:descontoCupomPct, comissaoPct}, opts||{}, {prev: vendaParaLinha(prevData)}));
+    container.innerHTML = dashboardVendasHtml(data, Object.assign({cupom:cupomCode, ym, descontoPct:descontoCupomPct, comissaoPct}, opts||{}, {prev: vendaParaLinha(prevData)}))
+      + `<div id="${containerId}Produtos"></div>`;
+    carregarProdutosVendidos(cupomCode, ym, containerId+'Produtos', opts||{});
     return data;
   }catch(err){
     console.error(err);
@@ -715,25 +717,26 @@ async function historicoComissao(a, opts){
     catch(err){ console.warn('Yampi', ym, err); falhas++; }
     feitos++; if(opts.onProgresso) opts.onProgresso(feitos, yms.length);
   });
-  let saldo = 0, saldoMesesFechados = 0; const linhas = [];
+  // Sem registro de pagamento: abaixo de R$ 100 acumula pro mês seguinte; ao chegar em R$ 100 o mês fecha "a pagar" e o saldo zera.
+  // O mês em andamento nunca fecha (só no dia 1 do mês seguinte).
+  let saldo = 0; const linhas = [];
   yms.forEach(ym=>{
     const d = porMes[ym] || {valorVendido:0, comissaoMes:0, numeroPedidos:0};
-    const antes = ym < INICIO_COMISSOES;
+    const antes = ym < INICIO_COMISSOES, andamento = ym >= ate;
     const comissao = a.recebeComissao && !antes ? Number(d.comissaoMes||0) : 0;
-    const pagosNoMes = antes ? [] : pag.pagamentos.filter(p=> (p.ym || String(p.pago_em||'').slice(0,7)) === ym);
-    const pagoValor = pagosNoMes.reduce((t,p)=> t + Number(p.valor||0), 0);
-    saldo = Math.max(0, saldo + comissao - pagoValor);
+    if(!antes) saldo += comissao;
+    const aPagar = !antes && !andamento && saldo >= META_PAGAMENTO_COMISSAO ? saldo : 0;
     linhas.push({ ym, valor_vendido:Number(d.valorVendido||0), numero_pedidos:Number(d.numeroPedidos||0), comissao_mes:comissao,
-      pago_valor:pagoValor, pago_em: pagosNoMes.length ? pagosNoMes[pagosNoMes.length-1].pago_em : null, saldo_total:saldo,
-      status: antes ? 'antes' : pagosNoMes.length ? 'pago' : saldo >= META_PAGAMENTO_COMISSAO ? 'liberado' : 'acumulando', semDados: !porMes[ym], antes });
-    if(ym < ate) saldoMesesFechados = saldo;   // saldo sem o mês atual (que ainda está em andamento)
+      a_pagar:aPagar, saldo_total:saldo, pago_valor:0, semDados: !porMes[ym], antes,
+      status: antes ? 'antes' : andamento ? 'andamento' : aPagar ? 'a_pagar' : 'acumulando' });
+    if(aPagar) saldo = 0;
   });
-  return { linhas: linhas.reverse(), saldoAtual: saldo, saldoMesesFechados, pagamentos: pag.pagamentos, tabelaPagamentosOk: pag.tabelaOk, falhas,
+  return { linhas: linhas.reverse(), saldoAtual: saldo, pagamentos: pag.pagamentos, tabelaPagamentosOk: pag.tabelaOk, falhas,
     comissaoTotal: linhas.reduce((t,l)=> t + l.comissao_mes, 0) };
 }
 function statusComissaoHtml(l){
-  if(l.status==='pago') return `<span class="status-dot status-ok">Pago${l.pago_em?` em ${fmtDateBR(l.pago_em)}`:''} · ${fmtBRL(l.pago_valor)}</span>`;
-  if(l.status==='liberado') return '<span class="status-dot" style="color:var(--orange);">Liberado pra pagamento</span>';
+  if(l.status==='a_pagar') return `<span class="status-dot" style="color:var(--orange);">A pagar · ${fmtBRL(l.a_pagar)}</span>`;
+  if(l.status==='andamento') return '<span class="status-dot status-wait">Em andamento</span>';
   return '<span class="status-dot status-wait">Acumulando</span>';
 }
 
@@ -1116,129 +1119,11 @@ function abrirPostManual(opts){
   };
 }
 
-/* ---------- Fee mensal (valor fixo) + rebate (comissão do cupom) ----------
-   Quem tem fee ativo no cadastro aparece todo mês na Home e em Vendas, com o dia do pagamento.
-   O rebate é a comissão do cupom do MÊS ANTERIOR (calculada ao vivo pela Yampi). Ao registrar,
-   o rebate também entra em comissao_pagamentos, pra não ser pago de novo no saldo de comissão. */
+/* ---------- Fee mensal: só consulta (sem registrar pagamento). O valor entra no extrato mensal de Vendas. ---------- */
 const MIGRACAO_FEE = 'migrations/2026-10-11_fee_mensal.sql';
-async function carregarFees(ym){
-  const [cad, pag] = await Promise.all([
-    sb.from('atleta_cadastro').select('athlete_id, fee_ativo, fee_valor, fee_dia, fee_obs').eq('fee_ativo', true),
-    sb.from('fee_pagamentos').select('*').eq('ym', ym),
-  ]);
-  return { ok: !cad.error && !pag.error, cadastros: cad.data || [], pagamentos: pag.data || [] };
-}
-// Lista do mês: [{a, valorFee, dia, vencimento, pago, status, diasPara, rebate (null = calculando)}]
-function montarFeesDoMes(ym, atletas, fees){
-  const hoje = todayISO(), ultimoDia = new Date(Number(ym.slice(0,4)), Number(ym.slice(5,7)), 0).getDate();
-  return fees.cadastros.map(c=>{
-    const a = atletas.find(x=>x.id===c.athlete_id); if(!a) return null;
-    const dia = Math.min(Math.max(1, Number(c.fee_dia)||5), ultimoDia), vencimento = `${ym}-${String(dia).padStart(2,'0')}`;
-    const pago = fees.pagamentos.find(p=>p.athlete_id===a.id) || null;
-    const diasPara = Math.round((new Date(vencimento+'T12:00:00') - new Date(hoje+'T12:00:00')) / 864e5);
-    const status = pago ? 'pago' : diasPara < 0 ? 'atrasado' : diasPara === 0 ? 'hoje' : diasPara <= 5 ? 'proximo' : 'futuro';
-    const temRebate = a.recebeComissao && a.cupomYampi && addMonths(ym,-1) >= INICIO_COMISSOES;
-    return { a, valorFee:Number(c.fee_valor||0), dia, vencimento, pago, status, diasPara, obs:c.fee_obs||'', temRebate, rebate: temRebate ? null : 0 };
-  }).filter(Boolean).sort((x,y)=> (x.pago?1:0)-(y.pago?1:0) || x.vencimento.localeCompare(y.vencimento));
-}
-// Calcula o rebate (comissão do mês anterior) de cada um, ao vivo. onCada() é chamado a cada resultado.
-async function calcularRebates(ym, lista, onCada){
-  await emLotes(lista.filter(i=> i.temRebate && i.rebate === null), 3, async i=>{
-    try{ const d = await buscarVendasYampi(i.a.cupomYampi, addMonths(ym,-1), i.a.descontoCupomPct, i.a.comissaoPct); i.rebate = Number(d.comissaoMes||0); }
-    catch(err){ console.warn('rebate', err); i.rebate = 0; i.rebateErro = true; }
-    if(onCada) onCada(i);
-  });
-}
-function statusFeeHtml(i){
-  if(i.status==='pago') return `<span class="status-dot status-ok">Pago em ${fmtDateBR(i.pago.pago_em)} · ${fmtBRL(Number(i.pago.valor_fee)+Number(i.pago.valor_rebate))}</span>`;
-  if(i.status==='atrasado') return `<span class="status-dot status-bad">Atrasado ${-i.diasPara} dia(s)</span>`;
-  if(i.status==='hoje') return '<span class="status-dot" style="color:var(--orange); font-weight:800;">Vence hoje</span>';
-  if(i.status==='proximo') return `<span class="status-dot" style="color:var(--orange);">Vence em ${i.diasPara} dia(s)</span>`;
-  return `<span class="status-dot status-wait">Dia ${i.dia}</span>`;
-}
-// Bloco "Pagamentos de fee" (Home e Vendas). Botões com data-pagar-fee="athleteId".
-function feesBlocoHtml(ym, lista, opts){
-  opts = opts || {};
-  if(!lista.length) return opts.vazio || '';
-  const pendentes = lista.filter(i=> !i.pago), urgentes = pendentes.filter(i=> ['atrasado','hoje','proximo'].includes(i.status));
-  const total = pendentes.reduce((t,i)=> t + i.valorFee + (i.rebate||0), 0);
-  return `<div class="panel" ${urgentes.length ? 'style="border:1.5px solid #f6c77e; background:linear-gradient(180deg,#fffaf2,#fff);"' : ''}>
-    <div class="card-head"><div class="card-title-ic"><span class="ic-bubble" style="${urgentes.length?'background:var(--grad-accent); color:#fff;':''}">${ICONS.wallet}</span>
-      <div><h2>Pagamentos de fee — ${fmtMonthLabel(ym)}</h2><div class="desc">Fee fixo do mês + rebate (comissão do cupom de ${fmtMonthLabel(addMonths(ym,-1)).toLowerCase()}).
-        ${pendentes.length ? ` <strong style="color:var(--ink);">${pendentes.length} a pagar · ${fmtBRL(total)}</strong>${urgentes.length?` · <strong style="color:var(--orange);">${urgentes.length} vencendo/atrasado(s)</strong>`:''}` : ' <strong style="color:var(--green);">Tudo pago ✓</strong>'}</div></div></div>
-      ${opts.link ? `<a class="icon-btn" href="${opts.link}" title="Abrir em Vendas">${ICONS.arrow}</a>` : ''}</div>
-    <div style="overflow-x:auto;"><table><thead><tr><th>Nome</th><th>Vencimento</th><th style="text-align:right;">Fee</th><th style="text-align:right;">Rebate</th><th style="text-align:right;">Total</th><th>Situação</th><th></th></tr></thead><tbody>
-    ${lista.map(i=>{ const reb = i.pago ? Number(i.pago.valor_rebate) : i.rebate, fee = i.pago ? Number(i.pago.valor_fee) : i.valorFee;
-      return `<tr><td><div class="cell-person">${avatarHtml(i.a.name,'sm')}<div><strong>${escHtml(i.a.name)}</strong><div class="sub">${escHtml(i.a.team||'')}${i.a.pixKey?` · PIX ${escHtml(i.a.pixKey)}`:''}</div></div></div></td>
-        <td>${fmtDateBR(i.vencimento)}</td><td style="text-align:right;">${fmtBRL(fee)}</td>
-        <td style="text-align:right;">${reb===null ? '<span class="loader" style="width:11px;height:11px;border-top-color:var(--orange);border-color:rgba(0,0,0,0.08);"></span>' : i.temRebate || reb ? fmtBRL(reb) : '<span style="color:var(--muted);">—</span>'}</td>
-        <td style="text-align:right; font-weight:800;">${reb===null ? '…' : fmtBRL(fee + reb)}</td>
-        <td>${statusFeeHtml(i)}</td>
-        <td style="text-align:right;">${i.pago ? '' : `<button class="btn btn-sm ${['atrasado','hoje','proximo'].includes(i.status)?'btn-primary':'btn-ghost'}" data-pagar-fee="${i.a.id}" ${reb===null?'disabled':''}>Registrar pagamento</button>`}</td></tr>`; }).join('')}
-    </tbody></table></div></div>`;
-}
-function abrirPagamentoFee(ym, i, onPago){
-  const mesAnt = addMonths(ym,-1);
-  openModal(`<button class="modal-close" id="modalCloseBtn">&times;</button><h3>Pagamento de fee — ${escHtml(i.a.name)}</h3>
-    <div style="font-size:13px; color:var(--ink-2); margin-bottom:14px;">${fmtMonthLabel(ym)} · vence ${fmtDateBR(i.vencimento)}${i.a.pixKey?` · PIX: <strong>${escHtml(i.a.pixKey)}</strong>`:' · <span style="color:var(--red);">sem chave PIX</span>'}${i.obs?`<br><span style="color:var(--muted);">${escHtml(i.obs)}</span>`:''}</div>
-    <div class="grid-2" style="gap:12px;">
-      <div class="field"><label>Fee fixo (R$)</label><input id="fpFee" type="number" step="0.01" min="0" value="${i.valorFee.toFixed(2)}"></div>
-      <div class="field"><label>Rebate — comissão de ${fmtMonthLabel(mesAnt).toLowerCase()} (R$)</label><input id="fpRebate" type="number" step="0.01" min="0" value="${(i.rebate||0).toFixed(2)}" ${i.temRebate?'':'placeholder="sem comissão"'}></div></div>
-    ${i.rebateErro ? '<div style="font-size:12px; color:#b5680a; margin:-6px 0 10px;">Não consegui calcular a comissão na Yampi — confira o valor.</div>' : ''}
-    <div class="grid-2" style="gap:12px;">
-      <div class="field"><label>Data do pagamento</label><input id="fpData" type="date" value="${todayISO()}"></div>
-      <div class="field"><label>Total</label><div id="fpTotal" style="font-size:22px; font-weight:800; padding-top:6px;"></div></div></div>
-    <div class="field"><label>Observação (opcional)</label><input id="fpObs" placeholder="Ex: PIX enviado, NF 123"></div>
-    ${campoComprovanteHtml('fpArquivo')}
-    <div style="font-size:12px; color:var(--muted); margin-bottom:12px;">O rebate também é descontado do saldo de comissão da pessoa (não é pago duas vezes).</div>
-    <div class="row" style="justify-content:flex-end;"><button class="btn btn-primary" id="fpSalvar">Registrar pagamento</button></div>`);
-  document.getElementById('modalCloseBtn').onclick = closeModal;
-  const total = ()=>{ document.getElementById('fpTotal').textContent = fmtBRL((Number(document.getElementById('fpFee').value)||0) + (Number(document.getElementById('fpRebate').value)||0)); };
-  ['fpFee','fpRebate'].forEach(id=> document.getElementById(id).oninput = total); total();
-  document.getElementById('fpSalvar').onclick = async (ev)=>{
-    const fee = Number(document.getElementById('fpFee').value)||0, reb = Number(document.getElementById('fpRebate').value)||0, data = document.getElementById('fpData').value, obs = document.getElementById('fpObs').value.trim();
-    if(!(fee+reb > 0) || !data){ toast('Preencha os valores e a data'); return; }
-    const btn = ev.currentTarget; btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Salvando…';
-    const { data: novo, error } = await sb.from('fee_pagamentos').insert({ athlete_id:i.a.id, ym, valor_fee:fee, valor_rebate:reb, pago_em:data, obs }).select().single();
-    if(error){ btn.disabled = false; btn.textContent = 'Registrar pagamento'; erroBanco(error, MIGRACAO_FEE); return; }
-    if(reb > 0) await sb.from('comissao_pagamentos').insert({ athlete_id:i.a.id, valor:reb, pago_em:data, ym:mesAnt, obs:`Rebate pago junto com o fee de ${fmtMonthLabel(ym)}` });
-    i.pago = novo; i.status = 'pago';
-    const arquivo = document.getElementById('fpArquivo').files[0];
-    try{ await salvarComprovante({ athleteId:i.a.id, data, valor:fee+reb, tipo:'fee', arquivo,
-      descricao:`Fee de ${fmtMonthLabel(ym).toLowerCase()}${reb>0?` + rebate de ${fmtMonthLabel(mesAnt).toLowerCase()}`:''}${obs?` — ${obs}`:''}` }); }
-    catch(err){ closeModal(); if(onPago) onPago(i); mostrarFaixaErro('Pagamento registrado, mas o comprovante não foi salvo.', `${escHtml(err.message||err)}<br>Anexe de novo na ficha do atleta.`); return; }
-    closeModal(); toast('Pagamento de fee registrado ✓'); if(onPago) onPago(i);
-  };
-}
-// Bolinha no menu (Home e Vendas) quando tem fee vencendo em até 5 dias ou atrasado
-async function marcarFeesNoMenu(){
-  const ym = monthKey(todayISO());
-  const f = await carregarFees(ym); if(!f.ok || !f.cadastros.length) return;
-  const hoje = Number(todayISO().slice(8,10));
-  const urgentes = f.cadastros.filter(c=> !f.pagamentos.some(p=>p.athlete_id===c.athlete_id) && (Number(c.fee_dia)||5) - hoje <= 5).length;
-  if(!urgentes) return;
-  document.querySelectorAll('[data-nav="home"] .ic, [data-nav="vendas"] .ic').forEach(ic=>{
-    if(!ic.querySelector('.nav-dot')) ic.insertAdjacentHTML('beforeend', `<span class="nav-dot" title="${urgentes} pagamento(s) de fee vencendo ou atrasado(s)"></span>`);
-  });
-}
-// Monta o bloco de fees num container (Home e Vendas): carrega, calcula rebates e liga os botões.
-// opts: {link, aoPagar(), vazio}
-async function iniciarBlocoFees(containerId, ym, atletas, opts){
-  opts = opts || {};
-  const el = document.getElementById(containerId); if(!el) return;
-  const fees = await carregarFees(ym);
-  if(!fees.ok){ el.innerHTML = ''; return; }
-  const lista = montarFeesDoMes(ym, atletas, fees);
-  const desenhar = ()=>{
-    const alvo = document.getElementById(containerId); if(!alvo) return;
-    alvo.innerHTML = feesBlocoHtml(ym, lista, opts);
-    alvo.querySelectorAll('[data-pagar-fee]').forEach(b=> b.onclick = ()=>{
-      const i = lista.find(x=>x.a.id===b.dataset.pagarFee);
-      abrirPagamentoFee(ym, i, ()=>{ desenhar(); if(opts.aoPagar) opts.aoPagar(i); });
-    });
-  };
-  desenhar();
-  await calcularRebates(ym, lista, desenhar);
+async function carregarFees(){
+  const r = await sb.from('atleta_cadastro').select('athlete_id, fee_ativo, fee_valor, fee_dia, fee_obs').eq('fee_ativo', true);
+  return { ok: !r.error, cadastros: r.data || [] };
 }
 
 /* ---------- Comprovantes de pagamento (arquivo anexo; o atleta vê os dele no Meu Perfil) ----------
@@ -1314,4 +1199,216 @@ function abrirNovoComprovante(a, onSalvo){
       closeModal(); toast('Comprovante salvo — o atleta já vê no perfil'); if(onSalvo) onSalvo(c);
     }catch(err){ btn.disabled = false; btn.textContent = 'Salvar comprovante'; erroBanco(err, MIGRACAO_COMPROVANTES); }
   };
+}
+
+/* ---------- Gerador de ganchos (Sugestões de conteúdo; mesma liberação/limite da IA de ideias) ---------- */
+const MIGRACAO_GANCHOS = 'migrations/2026-10-13_gerador_ganchos.sql';
+function ganchosFormHtml(produtos){
+  return `<div class="field"><label>Formato</label><div class="seg" id="gTipo">${['reels','stories','carrossel','tiktok'].map((k,i)=>`<button type="button" data-g-tipo="${k}" class="${i===0?'active':''}">${escHtml(SUGESTAO_TIPOS[k].curto||SUGESTAO_TIPOS[k].label)}</button>`).join('')}</div></div>
+    <div class="grid-2" style="gap:12px;">
+      <div class="field"><label>Produto (opcional)</label><select id="gProduto"><option value="">Nenhum</option>${(produtos||[]).map(p=>`<option>${escHtml(p)}</option>`).join('')}</select></div>
+      <div class="field"><label>Tema (opcional)</label><input id="gPedido" maxlength="${IA_MAX_PEDIDO}" placeholder="Ex: recuperação depois do longão de domingo"></div></div>
+    <div id="gErro" style="font-size:12.5px; color:var(--red); margin-bottom:8px;"></div>
+    <button class="btn btn-primary" id="gGerar">Gerar ganchos</button>
+    <div id="gResultado" style="margin-top:14px;"></div>`;
+}
+// opts: {aoAprovar(gancho)} — se passado, mostra o botão "Bom gancho" (só a equipe)
+function ligarGanchosForm(opts){
+  opts = opts || {};
+  let tipo = 'reels';
+  document.querySelectorAll('[data-g-tipo]').forEach(b=> b.onclick = ()=>{ tipo = b.dataset.gTipo; document.querySelectorAll('[data-g-tipo]').forEach(x=>x.classList.toggle('active', x===b)); });
+  document.getElementById('gGerar').onclick = async (ev)=>{
+    const btn = ev.currentTarget, erro = document.getElementById('gErro'), res = document.getElementById('gResultado');
+    btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Gerando ganchos…'; erro.textContent = '';
+    try{
+      const { data, error } = await invocarFuncao('gerar-sugestao', { modo:'ganchos', tipo, produto:document.getElementById('gProduto').value, pedido:document.getElementById('gPedido').value.trim() });
+      if(error) throw new Error(error.message || 'Erro ao chamar a IA');
+      if(data?.error){ const e = new Error(data.error); e.restantes = data.restantes; throw e; }
+      const g = data.ganchos || [];
+      res.innerHTML = g.map((x,i)=>`<div style="display:flex; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid #f3eee8;">
+          <div style="flex:1; min-width:0;"><div style="font-size:14px; font-weight:700;">${escHtml(x.texto)}</div>
+            <div style="font-size:11.5px; color:var(--muted); margin-top:2px;">${escHtml(x.tipo)}${x.texto_tela?` · na tela: “${escHtml(x.texto_tela)}”`:''}</div></div>
+          <button class="btn btn-ghost btn-sm" data-g-copiar="${i}">Copiar</button>
+          ${opts.aoAprovar ? `<button class="btn btn-ghost btn-sm" data-g-bom="${i}">Bom gancho</button>` : ''}</div>`).join('');
+      res.querySelectorAll('[data-g-copiar]').forEach(b=> b.onclick = ()=> navigator.clipboard.writeText(g[b.dataset.gCopiar].texto).then(()=> toast('Gancho copiado')));
+      res.querySelectorAll('[data-g-bom]').forEach(b=> b.onclick = async ()=>{ b.disabled = true; if(await opts.aoAprovar(g[b.dataset.gBom])) b.textContent = 'Salvo ✓'; else b.disabled = false; });
+      if(opts.aoGerar) opts.aoGerar(data);
+    }catch(err){ erro.textContent = err.message; if(opts.aoGerar) opts.aoGerar({restantes: err.restantes, erro:true}); }
+    btn.disabled = false; btn.textContent = 'Gerar de novo';
+  };
+}
+
+/* ---------- Cobrança por WhatsApp (copiar ou abrir no WhatsApp com a mensagem pronta) ----------
+   Variáveis: {nome} {link} {calendario}. Depois, com um número conectado, o disparo pode ser automático. */
+const MODELOS_COBRANCA = {
+  postar:{titulo:'Lembrar de postar', texto:'Oi, {nome}! 👋 Passando pra lembrar dos seus posts de {mes}:\n\n{calendario}\n\nOs roteiros estão prontos no painel: {link}\nQualquer dúvida é só chamar! 🚀'},
+  roteiro_completo:{titulo:'Enviar o roteiro na mensagem', texto:'Oi, {nome}! Seguem os seus roteiros de {mes} 👇\n\n{roteiros}\n\nTudo também está no painel: {link}\nQualquer dúvida é só chamar! 🚀'},
+  roteiro:{titulo:'Avisar que o roteiro está no app', texto:'Oi, {nome}! Seu roteiro novo já está no painel: {link}\nDá uma olhada e me conta se quer ajustar algo. 😉'},
+  confirmar:{titulo:'Confirmar postagem', texto:'Oi, {nome}! Conseguiu postar o conteúdo combinado? Me manda o link ou um print por aqui pra gente registrar. 🙏'},
+};
+async function abrirCobranca(a){
+  const ym = monthKey(todayISO());
+  const [{ data: salvos }, { data: ent }] = await Promise.all([
+    sb.from('cobranca_modelos').select('*'),
+    sb.from('entries').select('*').eq('athlete_id', a.id).gte('post_date', ym+'-01').lt('post_date', addMonths(ym,1)+'-01').order('post_date'),
+  ]);
+  const modelos = {}; Object.entries(MODELOS_COBRANCA).forEach(([k,m])=> modelos[k] = {...m});
+  (salvos||[]).forEach(m=>{ if(modelos[m.id]) modelos[m.id].texto = m.texto; });
+  const cal = (ent||[]).filter(e=> e.postou!=='sim').map(e=>`• ${fmtDateBR(e.post_date).slice(0,5)} — ${e.product===SEM_PRODUTO?'tema livre':e.product} (${e.format})`).join('\n') || '(sem posts agendados)';
+  const roteiros = (ent||[]).filter(e=> (e.roteiro||'').trim() && (!('enviado_em' in e) || e.enviado_em)).map(e=>`📅 *${fmtDateBR(e.post_date).slice(0,5)} — ${e.product===SEM_PRODUTO?'tema livre':e.product} (${e.format})*\n${e.roteiro.trim()}`).join('\n\n──────────\n\n') || '(nenhum roteiro enviado ainda)';
+  const preencher = (t)=> t.replace(/{nome}/g, a.name.split(' ')[0]).replace(/{link}/g, new URL('login', location.href).href).replace(/{mes}/g, fmtMonthLabel(ym).split('/')[0].toLowerCase()).replace(/{calendario}/g, cal).replace(/{roteiros}/g, ()=> roteiros);
+  let atual = 'postar';
+  openModal(`<button class="modal-close" id="modalCloseBtn">&times;</button><h3>Cobrar ${escHtml(a.name.split(' ')[0])} por WhatsApp</h3>
+    <div class="field"><label>Modelo</label><select id="cbModelo">${Object.entries(modelos).map(([k,m])=>`<option value="${k}">${m.titulo}</option>`).join('')}</select></div>
+    <div class="field"><textarea id="cbTexto" style="min-height:200px; font-size:13px;"></textarea>
+      <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">Variáveis: {nome} {link} {calendario} {mes}. Pode editar à vontade antes de enviar.</div></div>
+    <div class="row" style="justify-content:space-between; gap:8px; flex-wrap:wrap;">
+      <button class="btn btn-ghost btn-sm" id="cbSalvar">Salvar como modelo</button>
+      <div class="row" style="gap:8px;"><button class="btn btn-outline btn-sm" id="cbCopiar">Copiar</button>
+        <button class="btn btn-primary btn-sm" id="cbEnviar" ${a.whatsapp?'':'disabled title="Sem WhatsApp cadastrado"'}>Enviar pelo WhatsApp</button></div></div>`);
+  const ta = document.getElementById('cbTexto'), carregar = ()=>{ ta.value = preencher(modelos[atual].texto); };
+  carregar();
+  document.getElementById('modalCloseBtn').onclick = closeModal;
+  document.getElementById('cbModelo').onchange = (e)=>{ atual = e.target.value; carregar(); };
+  document.getElementById('cbCopiar').onclick = ()=> navigator.clipboard.writeText(ta.value).then(()=> toast('Mensagem copiada'));
+  document.getElementById('cbEnviar').onclick = ()=>{ window.open(`${SOCIAL_FIELDS.find(f=>f.key==='whatsapp').url(a.whatsapp)}?text=${encodeURIComponent(ta.value)}`, '_blank'); };
+  document.getElementById('cbSalvar').onclick = async ()=>{
+    // guarda o texto com as variáveis de volta (troca o nome e o mês preenchidos)
+    const txt = ta.value.split(a.name.split(' ')[0]).join('{nome}');
+    const { error } = await sb.from('cobranca_modelos').upsert({ id:atual, titulo:modelos[atual].titulo, texto:txt, updated_at:new Date().toISOString() });
+    if(error){ erroBanco(error, 'migrations/2026-10-15_cobranca_whatsapp.sql'); return; }
+    modelos[atual].texto = txt; toast('Modelo salvo');
+  };
+}
+
+/* ---------- Roteiros por equipe pro manager: PDF único (data + atleta + roteiro) + mensagem pronta ---------- */
+const MODELO_MANAGER = 'Oi! Seguem em anexo os roteiros de {mes} da equipe {equipe}, com a data de cada atleta. Qualquer ajuste é só falar! 🙌';
+async function abrirManager(ym0){
+  const ym = ym0 || monthKey(todayISO());
+  const { data: ent } = await sb.from('entries').select('*, athletes(name)').gte('post_date', ym+'-01').lt('post_date', addMonths(ym,1)+'-01').order('post_date');
+  const lista = (ent||[]).filter(e=> (e.roteiro||'').trim());
+  const equipes = [...new Set(lista.map(e=>e.team).filter(Boolean))];
+  const { data: sv } = await sb.from('cobranca_modelos').select('texto').eq('id','manager').maybeSingle();
+  const modelo = sv?.texto || MODELO_MANAGER;
+  openModal(`<button class="modal-close" id="modalCloseBtn">&times;</button><h3>Roteiros da equipe pro manager — ${fmtMonthLabel(ym)}</h3>
+    ${equipes.length ? `<div class="field"><label>Equipe</label><select id="mgEquipe">${equipes.map(t=>`<option>${escHtml(t)}</option>`).join('')}</select></div>
+    <div class="field"><label>Mensagem</label><textarea id="mgTexto" style="min-height:90px;"></textarea></div>
+    <div class="row" style="gap:8px; flex-wrap:wrap; justify-content:space-between;"><button class="btn btn-ghost btn-sm" id="mgSalvar">Salvar como modelo</button>
+      <div class="row" style="gap:8px;"><button class="btn btn-outline btn-sm" id="mgPdf">Gerar PDF</button><button class="btn btn-outline btn-sm" id="mgCopiar">Copiar mensagem</button>
+        <button class="btn btn-primary btn-sm" id="mgEnviar">Abrir no WhatsApp</button></div></div>
+    <div style="font-size:11.5px; color:var(--muted); margin-top:8px;">Gere o PDF, salve, e anexe na conversa do manager (o WhatsApp não aceita anexo automático).</div>` : '<div class="empty-state">Nenhum roteiro gerado neste mês ainda.</div>'}`);
+  document.getElementById('modalCloseBtn').onclick = closeModal;
+  if(!equipes.length) return;
+  const eq = ()=> document.getElementById('mgEquipe').value, ta = document.getElementById('mgTexto');
+  const montar = ()=>{ ta.value = modelo.replace(/{equipe}/g, eq()).replace(/{mes}/g, fmtMonthLabel(ym).split('/')[0].toLowerCase()); };
+  montar(); document.getElementById('mgEquipe').onchange = montar;
+  document.getElementById('mgCopiar').onclick = ()=> navigator.clipboard.writeText(ta.value).then(()=> toast('Mensagem copiada'));
+  document.getElementById('mgEnviar').onclick = ()=> window.open('https://wa.me/?text='+encodeURIComponent(ta.value), '_blank');
+  document.getElementById('mgSalvar').onclick = async ()=>{
+    const t = ta.value.split(eq()).join('{equipe}'); const { error } = await sb.from('cobranca_modelos').upsert({ id:'manager', titulo:'Manager', texto:t, updated_at:new Date().toISOString() });
+    if(error){ erroBanco(error, 'migrations/2026-10-15_cobranca_whatsapp.sql'); return; } toast('Modelo salvo'); };
+  document.getElementById('mgPdf').onclick = ()=>{
+    const itens = lista.filter(e=> e.team===eq()), w = window.open('', '_blank');
+    w.document.write(`<html><head><meta charset="utf-8"><title>Roteiros ${escHtml(eq())} ${fmtMonthLabel(ym)}</title><style>body{font-family:Arial,sans-serif;padding:26px;color:#1a1315;font-size:13px;line-height:1.5}h1{font-size:20px;margin:0 0 4px}.sub{color:#666;margin-bottom:18px}.rt{border-top:2px solid #1a1315;padding-top:10px;margin-top:18px;page-break-inside:avoid}.rt h2{font-size:15px;margin:0 0 2px}.rt .meta{color:#666;font-size:12px;margin-bottom:8px}p{margin:0 0 6px}</style></head><body>
+      <h1>FourLab — ${escHtml(eq())}</h1><div class="sub">Roteiros de ${fmtMonthLabel(ym)} · ${itens.length} post(s)</div>
+      ${itens.map(e=>`<div class="rt"><h2>${escHtml(e.athletes?.name||'')} — ${fmtDateBR(e.post_date)}</h2><div class="meta">${escHtml(e.product===SEM_PRODUTO?'Tema livre':e.product)} · ${escHtml(e.format)}</div>${textoRicoHtml(e.roteiro)}</div>`).join('')}
+      <script>window.onload=()=>window.print()<\/script></body></html>`);
+    w.document.close(); };
+}
+
+/* ---------- Produtos vendidos pelo cupom (o que as pessoas compraram) x o que o atleta falou nos roteiros do mês ---------- */
+async function carregarProdutosVendidos(cupom, ym, containerId, opts){
+  const el = document.getElementById(containerId); if(!el) return;
+  el.innerHTML = '<div class="panel"><div style="color:var(--muted); font-size:12px;"><span class="loader" style="border-top-color:var(--orange); border-color:rgba(0,0,0,0.1);"></span> Buscando os produtos dos pedidos…</div></div>';
+  try{
+    const [{ data, error }, cat, ro] = await Promise.all([
+      invocarFuncao('yampi-compras-atleta', { vendas:true, cupom, ym }),
+      sb.from('products').select('id, name'),
+      opts.athleteId ? sb.from('entries').select('product, post_date').eq('athlete_id', opts.athleteId).gte('post_date', ym+'-01').lt('post_date', addMonths(ym,1)+'-01') : Promise.resolve({data:[]}),
+    ]);
+    if(error) throw error; if(data?.error) throw new Error(data.error);
+    const produtos = cat.data || [], falados = new Set((ro.data||[]).map(e=>e.product).filter(p=> p && p!==SEM_PRODUTO));
+    const grupos = {};   // junta sabores/tamanhos no produto do catálogo
+    (data.produtos||[]).forEach(p=>{ const c = produtoDoCatalogo(p.nome, produtos), k = c ? c.name : p.nome; (grupos[k] = grupos[k] || {nome:k, quantidade:0, pedidos:0, falado: c && falados.has(c.name)}); grupos[k].quantidade += p.quantidade; grupos[k].pedidos += p.pedidos; });
+    const lista = Object.values(grupos).sort((a,b)=> b.quantidade - a.quantidade), max = Math.max(1, ...lista.map(x=>x.quantidade));
+    el.innerHTML = `<div class="panel"><div class="card-head"><div><h2>Produtos que as pessoas compraram</h2><div class="desc">${data.totalPedidos} pedido(s) com este cupom em ${fmtMonthLabel(ym)}${falados.size ? ` · roteiros do mês: <strong style="color:var(--ink);">${[...falados].map(escHtml).join(', ')}</strong>` : ''}</div></div><span class="ic-bubble">${ICONS.cart}</span></div>
+      ${lista.length ? lista.map(x=>`<div style="display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid #f3eee8; font-size:13px;">
+        <div style="width:170px; min-width:110px; font-weight:600;">${escHtml(x.nome)}${x.falado ? ' <span class="chip static" style="color:var(--green); border-color:#bfe6cd; padding:1px 7px; font-size:10.5px;">falou</span>' : ''}</div>
+        <div class="progress" style="flex:1; height:8px;"><div style="width:${x.quantidade/max*100}%;"></div></div>
+        <div style="width:110px; text-align:right; color:var(--muted);"><strong style="color:var(--ink);">${x.quantidade}</strong> un. · ${x.pedidos} ped.</div></div>`).join('') : '<div class="empty-state" style="padding:18px;">Nenhum pedido neste mês.</div>'}
+      ${(data.pedidos||[]).length ? `<details style="margin-top:12px;"><summary style="cursor:pointer; font-size:12.5px; font-weight:700;">Ver por pedido</summary>${data.pedidos.map(p=>`<div style="font-size:12.5px; padding:6px 0; border-bottom:1px solid #f3eee8;"><strong>#${escHtml(p.numero)}</strong> · ${fmtDateBR(p.data)} — ${p.itens.map(i=>`${escHtml(i.nome)} ×${i.quantidade}`).join(', ')}</div>`).join('')}</details>` : ''}</div>`;
+  }catch(err){ el.innerHTML = `<div class="panel"><div style="color:#b5680a; font-size:12.5px;">Não consegui buscar os produtos dos pedidos: ${escHtml(err.message||err)}${/não respondeu|Failed to send/i.test(err.message||'') ? '' : ' (publique de novo a função yampi-compras-atleta)'}</div></div>`; }
+}
+
+/* ---------- Login: ver senha (olhinho) e "Esqueci minha senha" sem e-mail ----------
+   Usado em login.html (painel) e creators.html (portal dos creators). escuro=true pro visual dos creators. */
+const OLHO_ABERTO = `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const OLHO_FECHADO = `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-3.2 4.1M6.6 6.6A17.6 17.6 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`;
+function ligarOlhoSenha(input, escuro){
+  if(!input || input.dataset.olho) return; input.dataset.olho = '1';
+  const caixa = document.createElement('div'); caixa.style.cssText = 'position:relative;';
+  input.parentNode.insertBefore(caixa, input); caixa.appendChild(input); input.style.paddingRight = '46px';
+  const b = document.createElement('button'); b.type = 'button'; b.innerHTML = OLHO_ABERTO; b.title = 'Mostrar senha'; b.setAttribute('aria-label', 'Mostrar senha');
+  b.style.cssText = `position:absolute; right:6px; top:50%; transform:translateY(-50%); width:36px; height:36px; border:none; background:none; cursor:pointer; display:flex; align-items:center; justify-content:center; border-radius:10px; color:${escuro ? 'rgba(255,255,255,0.65)' : '#8a7c72'};`;
+  b.onclick = ()=>{ const ver = input.type === 'password'; input.type = ver ? 'text' : 'password'; b.innerHTML = ver ? OLHO_FECHADO : OLHO_ABERTO;
+    b.title = ver ? 'Esconder senha' : 'Mostrar senha'; b.setAttribute('aria-label', b.title); input.focus(); };
+  caixa.appendChild(b);
+}
+function abrirEsqueciSenha(escuro, usuarioInicial){
+  const cor = escuro ? { fundo:'#171015', texto:'#f7f2f4', sub:'rgba(247,242,244,0.62)', campo:'rgba(0,0,0,0.35)', linha:'rgba(255,255,255,0.14)', botao:'linear-gradient(100deg,#ffa53d,#ff6a4d 50%,#ff3b6b)' }
+                     : { fundo:'#fff', texto:'#1a1315', sub:'#8a7c72', campo:'#f7f5f2', linha:'#ebe4dc', botao:'#e96709' };
+  const campo = (id, label, attrs)=> `<label style="display:block; font-size:12.5px; font-weight:700; color:${cor.sub}; margin:12px 0 6px;">${label}</label>
+    <input id="${id}" ${attrs||''} style="width:100%; box-sizing:border-box; font:inherit; font-size:15px; padding:12px 14px; border-radius:12px; border:1px solid ${cor.linha}; background:${cor.campo}; color:${cor.texto}; outline:none;">`;
+  const fundo = document.createElement('div');
+  fundo.style.cssText = 'position:fixed; inset:0; z-index:1000; background:rgba(10,6,8,0.6); display:flex; align-items:center; justify-content:center; padding:16px;';
+  fundo.innerHTML = `<form id="esqForm" style="width:min(420px,100%); background:${cor.fundo}; color:${cor.texto}; border:1px solid ${cor.linha}; border-radius:22px; padding:26px 24px; box-shadow:0 24px 70px rgba(0,0,0,0.45); font-family:inherit; position:relative;">
+    <button type="button" id="esqFechar" aria-label="Fechar" style="position:absolute; right:14px; top:14px; width:34px; height:34px; border-radius:10px; border:1px solid ${cor.linha}; background:none; color:${cor.texto}; font-size:18px; cursor:pointer;">&times;</button>
+    <h3 style="margin:0 0 6px; font-size:20px; padding-right:40px;">Esqueci minha senha</h3>
+    <div style="font-size:13.5px; color:${cor.sub};">Confirme seus dados de cadastro e escolha uma senha nova.</div>
+    ${campo('esqUser','Usuário ou e-mail do cadastro','autocomplete="username" autocapitalize="off"')}
+    ${campo('esqCpf','CPF','inputmode="numeric" maxlength="14" placeholder="000.000.000-00"')}
+    ${campo('esqWhats','4 últimos dígitos do seu WhatsApp','inputmode="numeric" maxlength="4" placeholder="0000"')}
+    ${campo('esqNova','Nova senha','type="password" autocomplete="new-password" placeholder="mínimo 6 caracteres"')}
+    ${campo('esqNova2','Repita a nova senha','type="password" autocomplete="new-password"')}
+    <div id="esqMsg" style="font-size:13.5px; margin-top:12px;"></div>
+    <button type="submit" id="esqOk" style="width:100%; margin-top:14px; border:none; border-radius:14px; padding:14px; font:inherit; font-weight:800; font-size:15px; color:#fff; cursor:pointer; background:${cor.botao};">Trocar senha</button>
+  </form>`;
+  document.body.appendChild(fundo);
+  const $e = (id)=> fundo.querySelector('#'+id);
+  if(usuarioInicial) $e('esqUser').value = usuarioInicial;
+  ligarOlhoSenha($e('esqNova'), escuro); ligarOlhoSenha($e('esqNova2'), escuro);
+  $e('esqCpf').oninput = (ev)=>{ ev.target.value = fmtCPF(ev.target.value); };
+  const fechar = ()=> fundo.remove();
+  $e('esqFechar').onclick = fechar; fundo.onclick = (ev)=>{ if(ev.target === fundo) fechar(); };
+  const msg = (t, ok)=>{ $e('esqMsg').innerHTML = `<div style="border-radius:12px; padding:10px 12px; ${ok ? 'background:rgba(31,157,99,0.14); color:#1f9d63;' : 'background:rgba(224,71,95,0.12); color:#e0475f;'}">${t}</div>`; };
+  $e('esqForm').onsubmit = async (ev)=>{
+    ev.preventDefault();
+    const usuario = $e('esqUser').value.trim(), cpf = soDigitos($e('esqCpf').value), whats4 = soDigitos($e('esqWhats').value), nova = $e('esqNova').value;
+    if(!usuario || cpf.length !== 11 || whats4.length !== 4) return msg('Preencha usuário ou e-mail, CPF e os 4 últimos dígitos do WhatsApp.');
+    if(nova.length < 6) return msg('A nova senha precisa ter pelo menos 6 caracteres.');
+    if(nova !== $e('esqNova2').value) return msg('As duas senhas estão diferentes.');
+    const btn = $e('esqOk'); btn.disabled = true; btn.textContent = 'Trocando...';
+    try{
+      const { data, error } = await sb.functions.invoke('redefinir-senha', { body:{ usuario, cpf, whats4, nova } });
+      if(error) throw error;
+      if(data.error){ msg(escHtml(data.error)); btn.disabled = false; btn.textContent = 'Trocar senha'; return; }
+      msg('Senha trocada! Agora é só entrar com a senha nova.', true);
+      btn.textContent = 'Voltar pro login'; btn.disabled = false; btn.type = 'button'; btn.onclick = fechar;
+    }catch(err){
+      console.error(err);
+      // Diz o motivo: função não publicada (sem resposta) ou recusada antes de rodar (Verify JWT ligado = 401)
+      const st = err && err.context && err.context.status;
+      msg(err && err.name === 'FunctionsFetchError' ? 'O serviço de troca de senha não respondeu (função "redefinir-senha" não publicada). Fale com o time FourLab.'
+        : st === 401 || st === 403 ? 'O serviço de troca de senha recusou o pedido (código ' + st + '). Avise o time FourLab: a função precisa estar com "Verify JWT" desligado.'
+        : 'Não foi possível trocar agora' + (st ? ' (código ' + st + ')' : '') + '. Tente de novo ou fale com o time FourLab.');
+      btn.disabled = false; btn.textContent = 'Trocar senha';
+    }
+  };
+}
+// Login por usuário OU e-mail do cadastro: devolve o e-mail de login (interno pra atletas/creators).
+async function emailDeLogin(digitado, dominioUsuario){
+  const raw = String(digitado||'').trim();
+  if(!raw.includes('@')) return `${raw.toLowerCase()}@${dominioUsuario}`;
+  try{ const { data } = await sb.rpc('login_por_email', { p_email: raw }); if(data) return data; }catch(e){}
+  return raw;   // conta da equipe (e-mail de verdade) ou função ainda não criada
 }
